@@ -23,3 +23,5 @@ export function App() {
     </DataProvider>
   );
 }
+
+export const throwaway: number = "not a number";
