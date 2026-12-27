@@ -1,0 +1,9 @@
+node_modules
+dist
+dev-dist
+coverage
+*.local
+.DS_Store
+src/paraglide
+project.inlang/cache
+.claude/settings.local.json

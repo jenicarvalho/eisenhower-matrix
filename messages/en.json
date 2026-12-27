@@ -1,0 +1,20 @@
+{
+  "$schema": "https://inlang.com/schema/inlang-message-format",
+  "app_name": "Eisenhower Matrix",
+  "app_short_name": "Eisenhower",
+  "app_tagline": "Focus on what matters.",
+  "storage_unavailable": "Your tasks can't be saved in this browser. Check that site data is allowed and reload.",
+  "inbox_title": "Inbox",
+  "quick_add_label": "Add a task",
+  "quick_add_placeholder": "Add a task…",
+  "matrix_label": "Matrix",
+  "quadrant_do": "Do",
+  "quadrant_schedule": "Schedule",
+  "quadrant_delegate": "Delegate",
+  "quadrant_eliminate": "Eliminate",
+  "quadrant_empty": "Drop tasks here",
+  "theme_label": "Theme",
+  "theme_light": "Light",
+  "theme_dark": "Dark",
+  "theme_system": "System"
+}
