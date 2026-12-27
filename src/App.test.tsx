@@ -147,3 +147,7 @@ describe("Storage failure", () => {
     );
   });
 });
+
+it("throwaway: fails on purpose", () => {
+  expect(1).toBe(2);
+});
