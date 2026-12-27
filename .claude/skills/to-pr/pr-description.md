@@ -25,6 +25,7 @@ The diff already shows *what* changed. The body exists to tell the reviewer thre
   - No em-dashes. No "This PR introduces…". No exclamation points, no hedging, and no "let me know if…".
 - **Formatting:** don't hard-wrap prose. Write one line per paragraph or bullet.
 - **Links:** link every issue and PR (`#n`). Never leave a bare ID.
+- **Stacked PRs:** start the body with `Stacked on #<parent PR>.` on its own line, before `Closes #<id>`.
 
 ## Template
 
@@ -46,7 +47,7 @@ Closes #<id>
 
 - [x] `pnpm typecheck`
 - [x] `pnpm test`
-- [x] `pnpm lint`
+- [x] `pnpm lint:ci`
 - [x] `pnpm build`
 
 ### Manual checks
