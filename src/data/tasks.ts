@@ -17,13 +17,12 @@ export function useTasks(location: Location): Task[] {
   return data;
 }
 
-export type NewTask = { title: string; location?: Location };
-
 export function useTaskActions() {
   const { tasks } = useStore();
 
-  /** Creates a Task at the top of its Location. Blank titles are ignored. */
-  function createTask({ title, location = "inbox" }: NewTask): Task | null {
+  /** Creates a Task at the top of the Inbox. Blank titles are ignored. */
+  function createTask(title: string): Task | null {
+    const location: Location = "inbox";
     const trimmed = title.trim();
     if (!trimmed) return null;
 

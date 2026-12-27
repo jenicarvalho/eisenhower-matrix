@@ -6,18 +6,27 @@ import { m } from "@/paraglide/messages.js";
 
 const DARK_QUERY = "(prefers-color-scheme: dark)";
 
+/** Page backgrounds, so the browser and installed-app chrome match the chosen Theme. */
+const THEME_COLOR = { light: "#f5f5f7", dark: "#000000" };
+
+function applyDark(dark: boolean) {
+  document.documentElement.classList.toggle("dark", dark);
+  for (const meta of document.querySelectorAll('meta[name="theme-color"]')) {
+    meta.setAttribute("content", dark ? THEME_COLOR.dark : THEME_COLOR.light);
+  }
+}
+
 /** Keeps the `dark` class on <html> in sync with the Theme preference and, for System, the OS. */
 export function ThemeEffect() {
   const { theme } = usePreferences();
 
   useEffect(() => {
-    const root = document.documentElement;
     if (theme !== "system") {
-      root.classList.toggle("dark", theme === "dark");
+      applyDark(theme === "dark");
       return;
     }
     const media = window.matchMedia(DARK_QUERY);
-    const apply = () => root.classList.toggle("dark", media.matches);
+    const apply = () => applyDark(media.matches);
     apply();
     media.addEventListener("change", apply);
     return () => media.removeEventListener("change", apply);
@@ -26,7 +35,7 @@ export function ThemeEffect() {
   return null;
 }
 
-const OPTIONS: { value: Theme; label: () => string; Icon: typeof Sun }[] = [
+const THEME_OPTIONS: { value: Theme; label: () => string; Icon: typeof Sun }[] = [
   { value: "light", label: m.theme_light, Icon: Sun },
   { value: "dark", label: m.theme_dark, Icon: Moon },
   { value: "system", label: m.theme_system, Icon: Monitor },
@@ -43,11 +52,12 @@ export function ThemeToggle() {
       value={theme}
       onValueChange={(value) => {
         // Clicking the active item would deselect it; keep a theme selected.
-        if (value) setTheme(value as Theme);
+        const option = THEME_OPTIONS.find((o) => o.value === value);
+        if (option) setTheme(option.value);
       }}
       className="rounded-full bg-muted p-0.5"
     >
-      {OPTIONS.map(({ value, label, Icon }) => (
+      {THEME_OPTIONS.map(({ value, label, Icon }) => (
         <ToggleGroupItem
           key={value}
           value={value}

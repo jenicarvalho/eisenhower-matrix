@@ -1,13 +1,14 @@
-import { useEffect, useState } from "react";
+import { type RefObject, useEffect, useRef, useState } from "react";
 import { ThemeToggle } from "@/components/theme";
 import { cn } from "@/lib/utils";
 import { m } from "@/paraglide/messages.js";
 
-/** Scroll distance after which the large title has collapsed into the bar. */
-const COLLAPSE_AT = 56;
+/** Height of the sticky bar (h-12). */
+const BAR_HEIGHT = 48;
 
 export function Header() {
-  const collapsed = useScrolledPast(COLLAPSE_AT);
+  const titleRef = useRef<HTMLHeadingElement>(null);
+  const collapsed = useScrolledUnder(titleRef, BAR_HEIGHT);
 
   return (
     <>
@@ -33,20 +34,32 @@ export function Header() {
         </div>
       </div>
       <header className="mx-auto max-w-6xl px-4 pt-4 pb-8 sm:px-6 sm:pt-8">
-        <h1 className="font-bold text-4xl tracking-tight sm:text-5xl">{m.app_name()}</h1>
+        <h1 ref={titleRef} className="font-bold text-4xl tracking-tight sm:text-5xl">
+          {m.app_name()}
+        </h1>
         <p className="mt-2 text-lg text-muted-foreground sm:text-xl">{m.app_tagline()}</p>
       </header>
     </>
   );
 }
 
-function useScrolledPast(threshold: number) {
-  const [past, setPast] = useState(false);
+/** True once the element's bottom edge has scrolled up under the sticky bar. */
+function useScrolledUnder(ref: RefObject<HTMLElement | null>, barHeight: number) {
+  const [under, setUnder] = useState(false);
   useEffect(() => {
-    const update = () => setPast(window.scrollY > threshold);
+    const update = () => {
+      const element = ref.current;
+      setUnder(
+        window.scrollY > 0 && !!element && element.getBoundingClientRect().bottom <= barHeight,
+      );
+    };
     update();
     window.addEventListener("scroll", update, { passive: true });
-    return () => window.removeEventListener("scroll", update);
-  }, [threshold]);
-  return past;
+    window.addEventListener("resize", update);
+    return () => {
+      window.removeEventListener("scroll", update);
+      window.removeEventListener("resize", update);
+    };
+  }, [ref, barHeight]);
+  return under;
 }

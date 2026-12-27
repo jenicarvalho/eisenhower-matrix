@@ -1,5 +1,8 @@
-import { act, screen, within } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
+import { act, render, screen, within } from "@testing-library/react";
+import { describe, expect, it, vi } from "vitest";
+import { App } from "@/App";
 import { installMatchMedia, setSystemDark } from "@/test/match-media";
 import { renderApp } from "@/test/render-app";
 
@@ -106,5 +109,41 @@ describe("Theme", () => {
     await renderApp();
     expect(screen.getByRole("radio", { name: "Dark" })).toBeChecked();
     expect(html).toHaveClass("dark");
+  });
+
+  it("applies the remembered choice from the head script, before the app mounts", async () => {
+    installMatchMedia({ dark: false });
+    const first = await renderApp();
+    await first.user.click(screen.getByRole("radio", { name: "Dark" }));
+    first.unmount();
+
+    html.className = "";
+    runHeadThemeScript();
+    expect(html).toHaveClass("dark");
+  });
+});
+
+/** Runs the inline theme script from index.html, as the browser does before first paint. */
+function runHeadThemeScript() {
+  const source = readFileSync(resolve(process.cwd(), "index.html"), "utf8");
+  const script = source.match(/<script>([\s\S]*?)<\/script>/)?.[1];
+  if (!script) throw new Error("No inline script in index.html");
+  new Function(script)();
+}
+
+describe("Storage failure", () => {
+  it("tells the user when the browser's storage can't be opened", async () => {
+    // Stand-in for a browser that refuses IndexedDB (e.g. some private modes).
+    globalThis.indexedDB = {
+      open() {
+        throw new DOMException("IndexedDB is disabled", "InvalidStateError");
+      },
+    } as unknown as IDBFactory;
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    render(<App />);
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Your tasks can't be saved in this browser.",
+    );
   });
 });

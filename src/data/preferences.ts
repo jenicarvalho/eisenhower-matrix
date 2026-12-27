@@ -1,6 +1,12 @@
 import { useLiveQuery } from "@tanstack/react-db";
 import { useStore } from "./provider";
-import { type Locale, PREFERENCES_ID, type Preferences, type Theme } from "./types";
+import { PREFERENCES_ID, type Preferences, type Theme } from "./types";
+
+/**
+ * A plain copy of the Theme for the inline script in index.html, which runs
+ * before first paint and must not depend on how TanStack DB lays out storage.
+ */
+const THEME_MIRROR_KEY = "eisenhower-matrix:theme";
 
 const DEFAULT_PREFERENCES: Preferences = { id: PREFERENCES_ID, theme: "system", locale: null };
 
@@ -24,8 +30,10 @@ export function usePreferenceActions() {
     }
   }
 
-  return {
-    setTheme: (theme: Theme) => save({ theme }),
-    setLocale: (locale: Locale) => save({ locale }),
-  };
+  function setTheme(theme: Theme) {
+    save({ theme });
+    localStorage.setItem(THEME_MIRROR_KEY, theme);
+  }
+
+  return { setTheme };
 }

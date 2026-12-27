@@ -5,6 +5,7 @@ import tailwindcss from "@tailwindcss/vite";
 import react, { reactCompilerPreset } from "@vitejs/plugin-react";
 import { VitePWA } from "vite-plugin-pwa";
 import { defineConfig } from "vitest/config";
+import messages from "./messages/en.json" with { type: "json" };
 
 export default defineConfig({
   plugins: [
@@ -21,9 +22,9 @@ export default defineConfig({
       injectRegister: "auto",
       includeAssets: ["icon.svg", "apple-touch-icon.png"],
       manifest: {
-        name: "Eisenhower Matrix",
-        short_name: "Eisenhower",
-        description: "Focus on what matters.",
+        name: messages.app_name,
+        short_name: messages.app_short_name,
+        description: messages.app_tagline,
         start_url: "/",
         display: "standalone",
         background_color: "#f5f5f7",

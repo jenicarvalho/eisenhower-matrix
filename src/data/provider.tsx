@@ -1,4 +1,5 @@
 import { createContext, type ReactNode, use, useEffect, useState } from "react";
+import { m } from "@/paraglide/messages.js";
 import { openStore, type Store } from "./store";
 
 const StoreContext = createContext<Store | null>(null);
@@ -9,24 +10,38 @@ const StoreContext = createContext<Store | null>(null);
  */
 export function DataProvider({ children }: { children: ReactNode }) {
   const [store, setStore] = useState<Store | null>(null);
+  const [failed, setFailed] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
     let opened: Store | null = null;
-    openStore().then((s) => {
-      if (cancelled) {
-        void s.close();
-        return;
-      }
-      opened = s;
-      setStore(s);
-    });
+    openStore().then(
+      (ready) => {
+        if (cancelled) {
+          void ready.close();
+          return;
+        }
+        opened = ready;
+        setStore(ready);
+      },
+      (error: unknown) => {
+        console.error(error);
+        if (!cancelled) setFailed(true);
+      },
+    );
     return () => {
       cancelled = true;
       void opened?.close();
     };
   }, []);
 
+  if (failed) {
+    return (
+      <p role="alert" className="mx-auto max-w-md px-6 py-24 text-center text-muted-foreground">
+        {m.storage_unavailable()}
+      </p>
+    );
+  }
   if (!store) return null;
   return <StoreContext value={store}>{children}</StoreContext>;
 }

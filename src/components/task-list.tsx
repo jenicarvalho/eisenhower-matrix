@@ -1,7 +1,8 @@
 import type { Task } from "@/data";
 
-export function TaskList({ tasks, emptyHint }: { tasks: Task[]; emptyHint: string }) {
+export function TaskList({ tasks, emptyHint }: { tasks: Task[]; emptyHint?: string }) {
   if (tasks.length === 0) {
+    if (!emptyHint) return null;
     return <p className="px-1 py-6 text-center text-muted-foreground text-sm">{emptyHint}</p>;
   }
   return (

@@ -10,13 +10,11 @@
     <title>Eisenhower Matrix</title>
     <script>
       // Apply the stored Theme before first paint to avoid a flash of the wrong theme.
-      // Reads the Preferences record the app keeps in localStorage (see src/data/store.ts).
+      // The data module keeps a plain copy of the Theme under this key (src/data/preferences.ts).
       (() => {
         let theme = "system";
         try {
-          const stored = JSON.parse(localStorage.getItem("eisenhower-matrix:preferences") || "{}");
-          const prefs = stored["s:preferences"];
-          if (prefs?.data?.theme) theme = prefs.data.theme;
+          theme = localStorage.getItem("eisenhower-matrix:theme") || theme;
         } catch {}
         const dark =
           theme === "dark" ||

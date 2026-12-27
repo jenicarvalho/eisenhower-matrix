@@ -10,8 +10,7 @@ const DB_NAME = "eisenhower-matrix";
 const DB_VERSION = 1;
 const TASKS_STORE = "tasks";
 
-/** Read by the inline theme script in index.html before React mounts. */
-export const PREFERENCES_STORAGE_KEY = "eisenhower-matrix:preferences";
+const PREFERENCES_STORAGE_KEY = "eisenhower-matrix:preferences";
 
 export async function openStore() {
   const db = await createIndexedDB({ name: DB_NAME, version: DB_VERSION, stores: [TASKS_STORE] });

@@ -12,7 +12,7 @@ export function Inbox() {
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (createTask({ title })) setTitle("");
+    if (createTask(title)) setTitle("");
   }
 
   return (
@@ -34,7 +34,7 @@ export function Inbox() {
           className="h-11 rounded-xl border-transparent bg-background px-3.5 text-[15px] shadow-none md:text-[15px] dark:bg-background"
         />
       </form>
-      <TaskList tasks={tasks} emptyHint={m.inbox_empty()} />
+      <TaskList tasks={tasks} />
     </section>
   );
 }

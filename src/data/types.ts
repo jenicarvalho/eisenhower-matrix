@@ -1,4 +1,5 @@
-export type Location = "inbox" | "do" | "schedule" | "delegate" | "eliminate";
+export type Quadrant = "do" | "schedule" | "delegate" | "eliminate";
+export type Location = "inbox" | Quadrant;
 
 export type Task = {
   id: string;
