@@ -7,7 +7,11 @@ import { VitePWA } from "vite-plugin-pwa";
 import { defineConfig } from "vitest/config";
 import messages from "./messages/en.json" with { type: "json" };
 
+// GitHub Pages serves the app from the repository subpath; everything else runs at the root.
+const base = process.env.BASE_PATH ?? "/";
+
 export default defineConfig({
+  base,
   plugins: [
     paraglideVitePlugin({
       project: "./project.inlang",
@@ -25,7 +29,8 @@ export default defineConfig({
         name: messages.app_name,
         short_name: messages.app_short_name,
         description: messages.app_tagline,
-        start_url: "/",
+        start_url: base,
+        scope: base,
         display: "standalone",
         background_color: "#f5f5f7",
         theme_color: "#f5f5f7",
