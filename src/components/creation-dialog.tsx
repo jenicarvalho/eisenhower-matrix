@@ -1,9 +1,11 @@
-import { type FormEvent, type ReactNode, type RefObject, useId, useState } from "react";
+import { type FormEvent, type RefObject, useId, useState } from "react";
+import { DelegatedToField, DueDateField, Field } from "@/components/field";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogClose, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+import { useEntryCheck } from "@/components/use-entry-check";
 import { type Answer, classify, useTaskActions } from "@/data";
 import { m } from "@/paraglide/messages.js";
 
@@ -54,49 +56,69 @@ function CreationForm({
   const [important, setImportant] = useState<Answer>("skip");
   const [description, setDescription] = useState("");
   const [dueDate, setDueDate] = useState("");
-  const titleId = useId();
-  const descriptionId = useId();
-  const dueDateId = useId();
+  const [delegatedTo, setDelegatedTo] = useState("");
+  const entry = useEntryCheck();
+  const location = classify(urgent, important);
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const location = classify(urgent, important);
-    if (createTask({ title, location, description, dueDate: dueDate || null })) onCreated();
+    const details = { dueDate: dueDate || null, delegatedTo: delegatedTo.trim() || null };
+    if (!entry.check(location, details)) return;
+    // "Delegated to" is asked only for Delegate, so a value typed before changing the
+    // answers isn't kept.
+    if (location !== "delegate") details.delegatedTo = null;
+    if (createTask({ title, location, description, ...details })) onCreated();
   }
 
   return (
-    <form onSubmit={handleSubmit} className="grid gap-5">
+    <form onSubmit={handleSubmit} noValidate className="grid gap-5">
       <div className="grid gap-4">
-        <Field id={titleId} label={m.field_title()}>
-          <Input
-            id={titleId}
-            autoComplete="off"
-            value={title}
-            onChange={(event) => setTitle(event.target.value)}
-            className="h-10 rounded-xl"
-          />
+        <Field label={m.field_title()}>
+          {(control) => (
+            <Input
+              {...control}
+              autoComplete="off"
+              value={title}
+              onChange={(event) => setTitle(event.target.value)}
+              className="h-10 rounded-xl"
+            />
+          )}
         </Field>
-        <Field id={descriptionId} label={m.field_description()} optional>
-          <Textarea
-            id={descriptionId}
-            rows={2}
-            value={description}
-            onChange={(event) => setDescription(event.target.value)}
-            className="rounded-xl"
-          />
+        <Field label={m.field_description()} optional>
+          {(control) => (
+            <Textarea
+              {...control}
+              rows={2}
+              value={description}
+              onChange={(event) => setDescription(event.target.value)}
+              className="rounded-xl"
+            />
+          )}
         </Field>
-        <Field id={dueDateId} label={m.field_due_date()} optional>
-          <Input
-            id={dueDateId}
-            type="date"
-            value={dueDate}
-            onChange={(event) => setDueDate(event.target.value)}
-            className="h-10 w-fit rounded-xl"
-          />
-        </Field>
+        <DueDateField
+          value={dueDate}
+          onChange={(value) => {
+            setDueDate(value);
+            entry.clear();
+          }}
+          optional={location !== "schedule"}
+          error={entry.errorFor("dueDate")}
+          inputRef={entry.dueDateRef}
+        />
       </div>
       <Question label={m.question_urgent()} value={urgent} onChange={setUrgent} />
       <Question label={m.question_important()} value={important} onChange={setImportant} />
+      {location === "delegate" && (
+        <DelegatedToField
+          value={delegatedTo}
+          onChange={(value) => {
+            setDelegatedTo(value);
+            entry.clear();
+          }}
+          error={entry.errorFor("delegatedTo")}
+          inputRef={entry.delegatedToRef}
+        />
+      )}
       <div className="flex justify-end gap-2">
         <DialogClose asChild>
           <Button variant="ghost">{m.cancel()}</Button>
@@ -106,34 +128,6 @@ function CreationForm({
         </Button>
       </div>
     </form>
-  );
-}
-
-function Field({
-  id,
-  label,
-  optional = false,
-  children,
-}: {
-  id: string;
-  label: string;
-  optional?: boolean;
-  children: ReactNode;
-}) {
-  return (
-    <div className="grid gap-1.5">
-      <div className="flex items-baseline justify-between gap-2">
-        <label htmlFor={id} className="font-medium text-muted-foreground text-sm">
-          {label}
-        </label>
-        {optional && (
-          <span aria-hidden className="text-muted-foreground/70 text-xs">
-            {m.optional()}
-          </span>
-        )}
-      </div>
-      {children}
-    </div>
   );
 }
 

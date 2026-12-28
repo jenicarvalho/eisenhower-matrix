@@ -20,11 +20,20 @@ import {
   useSensors,
 } from "@dnd-kit/core";
 import { type PointerEvent, useRef, useState } from "react";
+import { EditDialog } from "@/components/edit-dialog";
+import { EntryPrompt } from "@/components/entry-prompt";
 import { Inbox } from "@/components/inbox";
 import { type Lists, LOCATION_LABELS, LOCATIONS } from "@/components/locations";
 import { Matrix } from "@/components/matrix";
-import { TaskCard } from "@/components/task-list";
-import { type Location, type Task, useTaskActions, useTasks } from "@/data";
+import { OpenTaskContext, TaskCard } from "@/components/task-list";
+import {
+  type EntryRequirement,
+  type Location,
+  missingForEntry,
+  type Task,
+  useTaskActions,
+  useTasks,
+} from "@/data";
 import { m } from "@/paraglide/messages.js";
 
 /** A place a Task can be dropped: a list and an index in it. */
@@ -119,6 +128,13 @@ export function Board() {
   // state here. It outlives the drag on purpose: the drop and cancel announcements
   // run after their handlers and still need the dragged Task.
   const dragRef = useRef(drag);
+  /** A drop waiting on the entry prompt: the move, and the lists as they look with it done. */
+  const [pending, setPending] = useState<{
+    task: Task;
+    lists: Lists;
+    to: Parameters<typeof moveTask>[1];
+    need: EntryRequirement;
+  } | null>(null);
   /** While dragging with the keyboard: what the Task is over. Pointer drags leave it null. */
   const keyboardOverRef = useRef<UniqueIdentifier | null>(null);
 
@@ -226,11 +242,21 @@ export function Board() {
       spot.location === task.location &&
       live[task.location].findIndex((candidate) => candidate.id === task.id) === spot.index;
     if (unmoved) return;
-    moveTask(task.id, {
+    const to = {
       location: spot.location,
       after: spot.others[spot.index - 1]?.id ?? null,
       before: spot.others[spot.index]?.id ?? null,
-    });
+    };
+    // Entering a Quadrant that needs a detail the Task lacks: ask first, and keep showing
+    // the Task where it was dropped meanwhile. Delegate always asks, pre-filled.
+    const need =
+      spot.location === task.location
+        ? null
+        : spot.location === "delegate"
+          ? "delegatedTo"
+          : missingForEntry(spot.location, task);
+    if (need) setPending({ task, lists: current.lists, to, need });
+    else moveTask(task.id, to);
   }
 
   function handleDragCancel() {
@@ -276,7 +302,13 @@ export function Board() {
     },
   };
 
-  const lists = drag?.lists ?? live;
+  const lists = drag?.lists ?? pending?.lists ?? live;
+  /** The Task whose edit dialog is open; looked up live so it closes if the Task goes away. */
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const editing = editingId
+    ? (LOCATIONS.flatMap((location) => live[location]).find((task) => task.id === editingId) ??
+      null)
+    : null;
 
   return (
     <DndContext
@@ -292,10 +324,23 @@ export function Board() {
       onDragEnd={handleDragEnd}
       onDragCancel={handleDragCancel}
     >
-      <main className="mx-auto grid max-w-6xl items-start gap-4 px-4 pb-16 sm:px-6 lg:grid-cols-[minmax(280px,340px)_1fr]">
-        <Inbox tasks={lists.inbox} />
-        <Matrix lists={lists} />
-      </main>
+      <OpenTaskContext value={(task) => setEditingId(task.id)}>
+        <main className="mx-auto grid max-w-6xl items-start gap-4 px-4 pb-16 sm:px-6 lg:grid-cols-[minmax(280px,340px)_1fr]">
+          <Inbox tasks={lists.inbox} />
+          <Matrix lists={lists} />
+        </main>
+      </OpenTaskContext>
+      <EditDialog task={editing} onClose={() => setEditingId(null)} />
+      <EntryPrompt
+        task={pending?.task ?? null}
+        need={pending?.need ?? null}
+        onConfirm={(details) => {
+          if (pending) moveTask(pending.task.id, pending.to, details);
+          setPending(null);
+        }}
+        // The Task goes back to where it came from: the live lists never moved it.
+        onCancel={() => setPending(null)}
+      />
       <DragOverlay>{drag ? <TaskCard task={drag.task} lifted /> : null}</DragOverlay>
     </DndContext>
   );

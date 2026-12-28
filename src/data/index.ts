@@ -1,6 +1,8 @@
 // The only entry point the UI uses for data. TanStack DB stays behind it.
 export { type Answer, classify } from "./classification";
+export { type EntryRequirement, missingForEntry } from "./entry-rules";
+export { isOverdue, today } from "./overdue";
 export { usePreferenceActions, usePreferences } from "./preferences";
 export { DataProvider } from "./provider";
-export { useTaskActions, useTasks } from "./tasks";
+export { type TaskDetails, useTaskActions, useTasks } from "./tasks";
 export type { Locale, Location, Preferences, Quadrant, Task, Theme } from "./types";

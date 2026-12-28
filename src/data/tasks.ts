@@ -24,7 +24,12 @@ type NewTask = {
   description?: string;
   /** A local date, `YYYY-MM-DD`, or null for none. */
   dueDate?: string | null;
+  /** Who a Delegate Task goes to. */
+  delegatedTo?: string | null;
 };
+
+/** The details of a Task the edit dialog changes. Omitted fields are kept. */
+export type TaskDetails = Partial<Pick<Task, "title" | "description" | "dueDate" | "delegatedTo">>;
 
 export function useTaskActions() {
   const { tasks } = useStore();
@@ -46,7 +51,7 @@ export function useTaskActions() {
       createdAt: new Date().toISOString(),
       location,
       order: generateKeyBetween(null, first),
-      delegatedTo: null,
+      delegatedTo: draft.delegatedTo?.trim() || null,
       archivedAt: null,
     };
     tasks.insert(task);
@@ -56,11 +61,13 @@ export function useTaskActions() {
   /**
    * Moves a Task to a Location, between the Tasks rendered just above (`after`) and
    * just below (`before`) the drop position; null means the top or the bottom.
-   * Only the moved Task's record is rewritten: its neighbors keep their order.
+   * Only the moved Task's record is rewritten: its neighbors keep their order. `details`
+   * are written with the move, for what the target Quadrant requires (see `missingForEntry`).
    */
   function moveTask(
     id: string,
     to: { location: Location; after: string | null; before: string | null },
+    details: Pick<TaskDetails, "dueDate" | "delegatedTo"> = {},
   ) {
     const current = tasks.get(id);
     if (!current) return;
@@ -69,13 +76,34 @@ export function useTaskActions() {
     // Every write sends the full record (see the spec's data module notes).
     const next: Task = {
       ...current,
+      ...details,
       location: to.location,
       order: generateKeyBetween(above, below),
     };
     tasks.update(id, (draft) => Object.assign(draft, next));
   }
 
-  return { createTask, moveTask };
+  /** Changes a Task's details. A blank title is ignored and keeps the old one. */
+  function updateTask(id: string, changes: TaskDetails) {
+    const current = tasks.get(id);
+    if (!current) return;
+    const title = changes.title?.trim() || current.title;
+    // Every write sends the full record (see the spec's data module notes).
+    const next: Task = {
+      ...current,
+      ...changes,
+      title,
+      description: changes.description?.trim() ?? current.description,
+    };
+    tasks.update(id, (draft) => Object.assign(draft, next));
+  }
+
+  /** Removes a Task for good. */
+  function deleteTask(id: string) {
+    if (tasks.has(id)) tasks.delete(id);
+  }
+
+  return { createTask, moveTask, updateTask, deleteTask };
 }
 
 function firstOrder(all: Task[], location: Location): string | null {
