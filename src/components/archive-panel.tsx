@@ -22,7 +22,7 @@ export function ArchivePanel() {
       <SheetTrigger
         aria-label={m.archive_title()}
         title={m.archive_title()}
-        className="grid size-8 place-items-center rounded-full text-muted-foreground outline-none transition-colors hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-primary"
+        className={`${ROW_BUTTON} hover:text-foreground`}
       >
         <Archive aria-hidden className="size-[18px]" />
       </SheetTrigger>

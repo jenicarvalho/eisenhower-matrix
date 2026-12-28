@@ -25,7 +25,9 @@ export function useArchivedTasks(): Task[] {
     q
       .from({ task: tasks })
       .where(({ task }) => not(isNull(task.archivedAt)))
-      .orderBy(({ task }) => task.archivedAt, { direction: "desc", stringSort: "lexical" }),
+      .orderBy(({ task }) => task.archivedAt, { direction: "desc", stringSort: "lexical" })
+      // Tasks archived together share a timestamp; keep their order stable.
+      .orderBy(({ task }) => task.order, { direction: "asc", stringSort: "lexical" }),
   );
   return data;
 }
@@ -98,7 +100,7 @@ export function useTaskActions() {
     const current = tasks.get(id);
     if (!current) return;
     const [above, below] = neighborsInGroup(
-      listed(tasks.toArray, to.location).filter((task) => task.id !== id),
+      asRendered(tasks.toArray, to.location).filter((task) => task.id !== id),
       current.completed,
       to.after ? tasks.get(to.after) : undefined,
       to.before ? tasks.get(to.before) : undefined,
@@ -137,7 +139,7 @@ export function useTaskActions() {
     if (!current) return;
     // Each group sorts on its own, so an order after every other Task's ends either group.
     let last: string | null = null;
-    for (const task of listed(tasks.toArray, current.location)) {
+    for (const task of asRendered(tasks.toArray, current.location)) {
       if (task.id !== id && (last === null || task.order > last)) last = task.order;
     }
     // Every write sends the full record (see the spec's data module notes).
@@ -202,22 +204,25 @@ export function useTaskActions() {
 
 function firstOrder(all: Task[], location: Location): string | null {
   let first: string | null = null;
-  for (const task of all) {
-    if (task.location !== location || task.archivedAt !== null) continue;
+  for (const task of unarchivedIn(all, location)) {
     if (first === null || task.order < first) first = task.order;
   }
   return first;
 }
 
+/** The Tasks of a Location that are not in the Archive, in no particular order. */
+function unarchivedIn(all: Task[], location: Location): Task[] {
+  return all.filter((task) => task.location === location && task.archivedAt === null);
+}
+
 /** The unarchived Tasks of a Location as they render: open first, then by order. */
-function listed(all: Task[], location: Location): Task[] {
-  return all
-    .filter((task) => task.location === location && task.archivedAt === null)
-    .sort(
-      (a, b) =>
-        Number(a.completed) - Number(b.completed) ||
-        (a.order < b.order ? -1 : a.order > b.order ? 1 : 0),
-    );
+function asRendered(all: Task[], location: Location): Task[] {
+  // The same order as `useTasks`, for actions that work out positions outside a live query.
+  return unarchivedIn(all, location).sort(
+    (a, b) =>
+      Number(a.completed) - Number(b.completed) ||
+      (a.order < b.order ? -1 : a.order > b.order ? 1 : 0),
+  );
 }
 
 /**

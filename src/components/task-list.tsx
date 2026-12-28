@@ -200,7 +200,7 @@ export function TaskCard({
             : "border-muted-foreground/40",
         )}
       >
-        {task.completed && <Check strokeWidth={2.5} className="size-3" />}
+        {task.completed && <Check aria-hidden strokeWidth={1.5} className="size-3" />}
       </span>
       <div className="grid min-w-0 gap-1">
         <span
