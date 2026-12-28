@@ -1,8 +1,7 @@
 import { useDroppable } from "@dnd-kit/core";
-import { Ban, CalendarClock, type LucideIcon, Users, Zap } from "lucide-react";
 import { useId, useState } from "react";
 import { ConfirmDialog } from "@/components/confirm-dialog";
-import { type Lists, LOCATION_LABELS } from "@/components/locations";
+import { type Lists, LOCATION_LABELS, QUADRANT_STYLES, QUADRANTS } from "@/components/locations";
 import { TaskCount } from "@/components/task-count";
 import { TaskList } from "@/components/task-list";
 import { Button } from "@/components/ui/button";
@@ -10,38 +9,18 @@ import { type Quadrant as QuadrantLocation, type Task, useTaskActions } from "@/
 import { cn } from "@/lib/utils";
 import { m } from "@/paraglide/messages.js";
 
-const QUADRANTS: {
-  location: QuadrantLocation;
-  Icon: LucideIcon;
-  colorClassName: string;
-}[] = [
-  { location: "do", Icon: Zap, colorClassName: "text-quadrant-do" },
-  { location: "schedule", Icon: CalendarClock, colorClassName: "text-quadrant-schedule" },
-  { location: "delegate", Icon: Users, colorClassName: "text-quadrant-delegate" },
-  { location: "eliminate", Icon: Ban, colorClassName: "text-quadrant-eliminate" },
-];
-
 export function Matrix({ lists }: { lists: Lists }) {
   return (
     <section aria-label={m.matrix_label()} className="grid gap-4 sm:grid-cols-2">
-      {QUADRANTS.map((quadrant) => (
-        <Quadrant key={quadrant.location} {...quadrant} tasks={lists[quadrant.location]} />
+      {QUADRANTS.map((location) => (
+        <Quadrant key={location} location={location} tasks={lists[location]} />
       ))}
     </section>
   );
 }
 
-function Quadrant({
-  location,
-  Icon,
-  colorClassName,
-  tasks,
-}: {
-  location: QuadrantLocation;
-  Icon: LucideIcon;
-  colorClassName: string;
-  tasks: Task[];
-}) {
+function Quadrant({ location, tasks }: { location: QuadrantLocation; tasks: Task[] }) {
+  const { Icon, colorClassName } = QUADRANT_STYLES[location];
   const headingId = useId();
   const { setNodeRef } = useDroppable({ id: location });
 

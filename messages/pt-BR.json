@@ -31,6 +31,8 @@
   "answer_yes": "Sim",
   "answer_no": "Não",
   "answer_skip": "Pular",
+  "preview_goes_to": "Vai para {quadrant}",
+  "preview_stays_in_inbox": "Fica na Caixa de entrada. Responda às duas para classificar.",
   "task_count": [
     {
       "declarations": ["input count", "local countPlural = count: plural"],

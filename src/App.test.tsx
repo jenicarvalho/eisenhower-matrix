@@ -771,6 +771,98 @@ describe("Classification", () => {
   });
 });
 
+describe("Classification preview", () => {
+  async function openDialog(user: UserEvent, title: string) {
+    await user.type(screen.getByRole("textbox", { name: "Add a task" }), `${title}{Enter}`);
+    return screen.findByRole("dialog", { name: "New task" });
+  }
+
+  it.each<[AnswerLabel, AnswerLabel, string]>([
+    ["Yes", "Yes", "Do"],
+    ["No", "Yes", "Schedule"],
+    ["Yes", "No", "Delegate"],
+    ["No", "No", "Eliminate"],
+  ])(
+    "Urgent %s and Important %s previews %s, where the Task is saved",
+    async (urgent, important, target) => {
+      const { user } = await renderApp();
+      const dialog = await openDialog(user, "Plan the launch");
+
+      await answer(user, dialog, "Urgent?", urgent);
+      await answer(user, dialog, "Important?", important);
+
+      expect(within(dialog).getByRole("status")).toHaveTextContent(`Goes to ${target}`);
+
+      if (target === "Schedule") {
+        await user.type(within(dialog).getByLabelText("Due date"), "2027-03-15");
+      }
+      if (target === "Delegate") {
+        await user.type(within(dialog).getByRole("textbox", { name: "Delegated to" }), "Ann");
+      }
+      await user.click(within(dialog).getByRole("button", { name: "Save" }));
+      expect(await within(quadrant(target)).findByText("Plan the launch")).toBeVisible();
+      expect(inboxTaskTitles()).toEqual([]);
+    },
+  );
+
+  it("says the Task stays in the Inbox while either answer is Skip, and saves it there", async () => {
+    const { user } = await renderApp();
+    const dialog = await openDialog(user, "Think it over");
+    const preview = within(dialog).getByRole("status");
+    const stays = "Stays in the Inbox. Answer both to classify.";
+    expect(preview).toHaveTextContent(stays);
+
+    await answer(user, dialog, "Urgent?", "Yes");
+    expect(preview).toHaveTextContent(stays);
+
+    await answer(user, dialog, "Important?", "Yes");
+    await answer(user, dialog, "Urgent?", "Skip");
+    expect(preview).toHaveTextContent(stays);
+
+    await user.click(within(dialog).getByRole("button", { name: "Save" }));
+    expect(await within(inbox()).findByText("Think it over")).toBeVisible();
+  });
+
+  it("updates the same polite status region as the answers change", async () => {
+    const { user } = await renderApp();
+    const dialog = await openDialog(user, "Plan the launch");
+    const preview = within(dialog).getByRole("status");
+    expect(preview).toHaveAttribute("aria-live", "polite");
+
+    await answer(user, dialog, "Urgent?", "Yes");
+    await answer(user, dialog, "Important?", "Yes");
+    expect(preview).toHaveTextContent("Goes to Do");
+
+    await answer(user, dialog, "Urgent?", "No");
+    // The same node stays mounted, so screen readers announce the change.
+    expect(within(dialog).getByRole("status")).toBe(preview);
+    expect(preview).toHaveTextContent("Goes to Schedule");
+  });
+
+  it("is translated", async () => {
+    vi.spyOn(navigator, "language", "get").mockReturnValue("pt-BR");
+    const { user } = await renderApp();
+    await user.type(screen.getByRole("textbox", { name: "Adicionar uma tarefa" }), "Plano{Enter}");
+    const dialog = await screen.findByRole("dialog", { name: "Nova tarefa" });
+    const preview = within(dialog).getByRole("status");
+    expect(preview).toHaveTextContent(
+      "Fica na Caixa de entrada. Responda às duas para classificar.",
+    );
+
+    await user.click(
+      within(within(dialog).getByRole("radiogroup", { name: "Urgente?" })).getByRole("radio", {
+        name: "Não",
+      }),
+    );
+    await user.click(
+      within(within(dialog).getByRole("radiogroup", { name: "Importante?" })).getByRole("radio", {
+        name: "Sim",
+      }),
+    );
+    expect(preview).toHaveTextContent("Vai para Agendar");
+  });
+});
+
 /**
  * Moves a Task with the keyboard: focus it, Space to pick it up, the given keys
  * (e.g. "[ArrowDown]"), then Space to drop. Arrows follow the layout on screen,
