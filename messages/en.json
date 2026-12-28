@@ -44,5 +44,21 @@
   "drag_picked_up": "Picked up {title}, position {position} of {count} in {list}.",
   "drag_moved": "{title} moved to position {position} of {count} in {list}.",
   "drag_dropped": "{title} dropped at position {position} of {count} in {list}.",
-  "drag_cancelled": "Moving {title} was cancelled. It is back in {list}."
+  "drag_cancelled": "Moving {title} was cancelled. It is back in {list}.",
+  "task_due_on": "Due {date}",
+  "task_overdue_since": "Overdue since {date}",
+  "edit_title": "Edit task",
+  "task_actions": "More actions for {title}",
+  "delete": "Delete",
+  "delete_confirm_title": "Delete task?",
+  "delete_confirm_body": "“{title}” will be deleted permanently.",
+  "field_delegated_to": "Delegated to",
+  "due_date_required": "Scheduled tasks need a due date.",
+  "delegated_to_required": "Enter who the task is delegated to.",
+  "task_delegated_to": "Delegated to {name}",
+  "prompt_schedule_title": "When is it due?",
+  "prompt_schedule_body": "Tasks in Schedule need a due date.",
+  "prompt_delegate_title": "Who is it delegated to?",
+  "prompt_delegate_body": "Tasks in Delegate show who they were handed to.",
+  "move": "Move"
 }

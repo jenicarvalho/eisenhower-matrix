@@ -54,6 +54,7 @@
   --color-primary-foreground: var(--primary-foreground);
   --color-ring: var(--ring);
   --color-bar: var(--bar);
+  --color-destructive: #ff3b30;
   --color-quadrant-do: #ff3b30;
   --color-quadrant-schedule: #32ade6;
   --color-quadrant-delegate: #ff9500;

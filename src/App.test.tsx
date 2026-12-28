@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { act, render, screen, waitFor, within } from "@testing-library/react";
 import type { UserEvent } from "@testing-library/user-event";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { App } from "@/App";
 import { installMatchMedia, setSystemDark } from "@/test/match-media";
 import { renderApp } from "@/test/render-app";
@@ -15,6 +15,11 @@ function inboxTaskTitles() {
   return taskTitles(inbox());
 }
 
+/** The card of the Task with this title: the button that opens it and picks it up. */
+function taskCard(title: string) {
+  return screen.findByRole("button", { name: title });
+}
+
 /** A Classification answer as its button reads on screen. */
 type AnswerLabel = "Yes" | "No" | "Skip";
 
@@ -24,10 +29,16 @@ function quadrant(name: string) {
   return within(screen.getByRole("region", { name: "Matrix" })).getByRole("region", { name });
 }
 
+/** The titles of a list's Tasks, top to bottom: each card's accessible name. */
 function taskTitles(list: HTMLElement) {
   return within(list)
     .queryAllByRole("listitem")
-    .map((item) => item.textContent);
+    .map((item) => {
+      const card = within(item).getAllByRole("button")[0] as HTMLElement;
+      // The card is named by its title (aria-labelledby), so badges don't leak into the name.
+      const labelledBy = card.getAttribute("aria-labelledby");
+      return (labelledBy && document.getElementById(labelledBy)?.textContent) || card.textContent;
+    });
 }
 
 async function answer(
@@ -47,12 +58,31 @@ async function answer(
 async function addTask(
   user: UserEvent,
   title: string,
-  answers: { urgent?: AnswerLabel; important?: AnswerLabel } = {},
+  details: {
+    urgent?: AnswerLabel;
+    important?: AnswerLabel;
+    description?: string;
+    dueDate?: string;
+    delegatedTo?: string;
+  } = {},
 ) {
   await user.type(screen.getByRole("textbox", { name: "Add a task" }), `${title}{Enter}`);
   const dialog = await screen.findByRole("dialog", { name: "New task" });
-  if (answers.urgent) await answer(user, dialog, "Urgent?", answers.urgent);
-  if (answers.important) await answer(user, dialog, "Important?", answers.important);
+  if (details.description) {
+    await user.type(
+      within(dialog).getByRole("textbox", { name: "Description" }),
+      details.description,
+    );
+  }
+  if (details.dueDate) await user.type(within(dialog).getByLabelText("Due date"), details.dueDate);
+  if (details.urgent) await answer(user, dialog, "Urgent?", details.urgent);
+  if (details.important) await answer(user, dialog, "Important?", details.important);
+  if (details.delegatedTo) {
+    await user.type(
+      within(dialog).getByRole("textbox", { name: "Delegated to" }),
+      details.delegatedTo,
+    );
+  }
   await user.click(within(dialog).getByRole("button", { name: "Save" }));
   await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
 }
@@ -121,20 +151,238 @@ describe("Creation dialog", () => {
   });
 });
 
-describe("Optional details", () => {
-  // Only checks that filling them in still creates the Task. Nothing shows the stored values
-  // yet; assert them once task details land (#5).
-  it("accepts a description and a due date when creating a Task", async () => {
-    const { user } = await renderApp();
-    await user.type(screen.getByRole("textbox", { name: "Add a task" }), "Renew passport{Enter}");
-    const dialog = await screen.findByRole("dialog", { name: "New task" });
+describe("Due-date badge", () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
 
-    await user.type(within(dialog).getByRole("textbox", { name: "Description" }), "Bring photos");
+  /** The due-date badge showing `date` on a card: the date and its calendar icon. */
+  function dueBadge(card: HTMLElement, date: string) {
+    return within(card).getByText(date).parentElement;
+  }
+
+  /** Fixes "today" (local time) without faking the timers user-event and waitFor rely on. */
+  function setToday(date: string) {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date(`${date}T09:00:00`));
+  }
+
+  it("shows the due date in the locale's format", async () => {
+    setToday("2027-03-01");
+    const { user } = await renderApp();
+    await addTask(user, "Renew passport", { description: "Bring photos", dueDate: "2027-03-15" });
+
+    const card = await taskCard("Renew passport");
+    expect(within(card).getByText("Mar 15")).toBeVisible();
+    expect(card).toHaveAccessibleDescription(/Due Mar 15/);
+    expect(dueBadge(card, "Mar 15")).not.toHaveClass("text-destructive");
+  });
+
+  it("turns red when the Task is Overdue, and stays in its Quadrant", async () => {
+    setToday("2027-03-01");
+    const { user } = await renderApp();
+    await addTask(user, "File taxes", { urgent: "Yes", important: "Yes", dueDate: "2027-02-28" });
+    await addTask(user, "Pay rent", { urgent: "Yes", important: "Yes", dueDate: "2027-03-01" });
+
+    const overdue = await taskCard("File taxes");
+    expect(dueBadge(overdue, "Feb 28")).toHaveClass("text-destructive");
+    expect(overdue).toHaveAccessibleDescription(/Overdue since Feb 28/);
+    // Due today is not Overdue yet.
+    const today = await taskCard("Pay rent");
+    expect(dueBadge(today, "Mar 1")).not.toHaveClass("text-destructive");
+    expect(taskTitles(quadrant("Do"))).toEqual(["Pay rent", "File taxes"]);
+  });
+
+  it("adds the year for dates outside the current year", async () => {
+    setToday("2027-03-01");
+    const { user } = await renderApp();
+    await addTask(user, "Plan the trip", { dueDate: "2028-01-05" });
+
+    expect(within(await taskCard("Plan the trip")).getByText("Jan 5, 2028")).toBeVisible();
+  });
+});
+
+describe("Quadrant entry rules when creating", () => {
+  async function openCreation(user: UserEvent, title: string) {
+    await user.type(screen.getByRole("textbox", { name: "Add a task" }), `${title}{Enter}`);
+    return screen.findByRole("dialog", { name: "New task" });
+  }
+
+  it("asks for a due date before saving a Task that resolves to Schedule", async () => {
+    const { user } = await renderApp();
+    const dialog = await openCreation(user, "Plan the offsite");
+    await answer(user, dialog, "Urgent?", "No");
+    await answer(user, dialog, "Important?", "Yes");
+
+    await user.click(within(dialog).getByRole("button", { name: "Save" }));
+    expect(within(dialog).getByRole("alert")).toHaveTextContent("Scheduled tasks need a due date.");
+    expect(within(dialog).getByLabelText("Due date")).toHaveFocus();
+    // Not created: no card, even behind the modal dialog.
+    expect(screen.queryByRole("button", { name: "Plan the offsite", hidden: true })).toBeNull();
+
     await user.type(within(dialog).getByLabelText("Due date"), "2027-03-15");
-    expect(within(dialog).getByLabelText("Due date")).toHaveValue("2027-03-15");
+    await user.click(within(dialog).getByRole("button", { name: "Save" }));
+    expect(await within(quadrant("Schedule")).findByText("Plan the offsite")).toBeVisible();
+  });
+
+  it("asks who a Task that resolves to Delegate goes to, and shows it on the card", async () => {
+    const { user } = await renderApp();
+    const dialog = await openCreation(user, "Book the venue");
+    expect(within(dialog).queryByRole("textbox", { name: "Delegated to" })).not.toBeInTheDocument();
+    await answer(user, dialog, "Urgent?", "Yes");
+    await answer(user, dialog, "Important?", "No");
+
+    const delegatedTo = within(dialog).getByRole("textbox", { name: "Delegated to" });
+    await user.type(delegatedTo, "   ");
+    await user.click(within(dialog).getByRole("button", { name: "Save" }));
+    expect(within(dialog).getByRole("alert")).toHaveTextContent(
+      "Enter who the task is delegated to.",
+    );
+    expect(delegatedTo).toHaveFocus();
+    expect(screen.queryByRole("button", { name: "Book the venue", hidden: true })).toBeNull();
+
+    await user.type(delegatedTo, "Ann");
+    await user.click(within(dialog).getByRole("button", { name: "Save" }));
+    const card = await taskCard("Book the venue");
+    expect(within(quadrant("Delegate")).getByText("Ann")).toBeVisible();
+    expect(card).toHaveAccessibleDescription(/Delegated to Ann/);
+  });
+});
+
+describe("Edit dialog", () => {
+  it("changes the title, description and due date, and keeps them after a reload", async () => {
+    const first = await renderApp();
+    await addTask(first.user, "Renew pasport", { description: "Bring photos" });
+
+    await first.user.click(await taskCard("Renew pasport"));
+    const dialog = await screen.findByRole("dialog", { name: "Edit task" });
+    expect(within(dialog).getByRole("textbox", { name: "Title" })).toHaveValue("Renew pasport");
+    expect(within(dialog).getByRole("textbox", { name: "Description" })).toHaveValue(
+      "Bring photos",
+    );
+    expect(within(dialog).getByLabelText("Due date")).toHaveValue("");
+
+    const title = within(dialog).getByRole("textbox", { name: "Title" });
+    await first.user.clear(title);
+    await first.user.type(title, "Renew passport");
+    await first.user.type(
+      within(dialog).getByRole("textbox", { name: "Description" }),
+      " and the old one",
+    );
+    await first.user.type(within(dialog).getByLabelText("Due date"), "2027-03-15");
+    await first.user.click(within(dialog).getByRole("button", { name: "Save" }));
+
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    expect(inboxTaskTitles()).toEqual(["Renew passport"]);
+    expect(await taskCard("Renew passport")).toHaveAccessibleDescription(/Due Mar 15/);
+    first.unmount();
+
+    const second = await renderApp();
+    await second.user.click(await taskCard("Renew passport"));
+    const reopened = await screen.findByRole("dialog", { name: "Edit task" });
+    expect(within(reopened).getByRole("textbox", { name: "Description" })).toHaveValue(
+      "Bring photos and the old one",
+    );
+    expect(within(reopened).getByLabelText("Due date")).toHaveValue("2027-03-15");
+  });
+
+  it("opens with Enter, clears the due date, and discards changes on Cancel", async () => {
+    const { user } = await renderApp();
+    await addTask(user, "Water the plants", { dueDate: "2027-03-15" });
+
+    (await taskCard("Water the plants")).focus();
+    await user.keyboard("{Enter}");
+    let dialog = await screen.findByRole("dialog", { name: "Edit task" });
+    await user.type(within(dialog).getByRole("textbox", { name: "Title" }), " twice");
+    await user.click(within(dialog).getByRole("button", { name: "Cancel" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    expect(inboxTaskTitles()).toEqual(["Water the plants"]);
+
+    await user.click(await taskCard("Water the plants"));
+    dialog = await screen.findByRole("dialog", { name: "Edit task" });
+    await user.clear(within(dialog).getByLabelText("Due date"));
     await user.click(within(dialog).getByRole("button", { name: "Save" }));
 
-    expect(await within(inbox()).findByText("Renew passport")).toBeVisible();
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    expect(await taskCard("Water the plants")).not.toHaveAccessibleDescription(/Due/);
+  });
+});
+
+describe("Edit dialog and Quadrant rules", () => {
+  it("blocks clearing the due date of a Schedule Task", async () => {
+    const { user } = await renderApp();
+    await addTask(user, "Dentist", { urgent: "No", important: "Yes", dueDate: "2027-03-15" });
+
+    await user.click(await taskCard("Dentist"));
+    const dialog = await screen.findByRole("dialog", { name: "Edit task" });
+    await user.clear(within(dialog).getByLabelText("Due date"));
+    await user.click(within(dialog).getByRole("button", { name: "Save" }));
+
+    expect(within(dialog).getByRole("alert")).toHaveTextContent("Scheduled tasks need a due date.");
+    await user.click(within(dialog).getByRole("button", { name: "Cancel" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    expect(await taskCard("Dentist")).toHaveAccessibleDescription(/Due Mar 15/);
+  });
+
+  it('changes "Delegated to" for a Delegate Task, and keeps it after a reload', async () => {
+    const first = await renderApp();
+    await addTask(first.user, "Book the venue", {
+      urgent: "Yes",
+      important: "No",
+      delegatedTo: "Ann",
+    });
+
+    await first.user.click(await taskCard("Book the venue"));
+    const dialog = await screen.findByRole("dialog", { name: "Edit task" });
+    const field = within(dialog).getByRole("textbox", { name: "Delegated to" });
+    expect(field).toHaveValue("Ann");
+    await first.user.clear(field);
+    await first.user.type(field, "Bea");
+    await first.user.click(within(dialog).getByRole("button", { name: "Save" }));
+
+    expect(await within(quadrant("Delegate")).findByText("Bea")).toBeVisible();
+    first.unmount();
+    await renderApp();
+    expect(await within(quadrant("Delegate")).findByText("Bea")).toBeVisible();
+  });
+
+  it('shows no "Delegated to" field outside Delegate', async () => {
+    const { user } = await renderApp();
+    await addTask(user, "Sort the mail");
+
+    await user.click(await taskCard("Sort the mail"));
+    const dialog = await screen.findByRole("dialog", { name: "Edit task" });
+    expect(within(dialog).queryByRole("textbox", { name: "Delegated to" })).not.toBeInTheDocument();
+  });
+});
+
+describe("Delete", () => {
+  async function deleteFromMenu(user: UserEvent, title: string) {
+    await user.click(screen.getByRole("button", { name: `More actions for ${title}` }));
+    await user.click(await screen.findByRole("menuitem", { name: "Delete" }));
+    return screen.findByRole("alertdialog", { name: "Delete task?" });
+  }
+
+  it("deletes a Task from its card menu after confirming, for good", async () => {
+    const first = await renderApp();
+    await addTask(first.user, "Old idea");
+    await addTask(first.user, "Keep me");
+    await within(inbox()).findByText("Keep me");
+
+    let confirm = await deleteFromMenu(first.user, "Old idea");
+    expect(confirm).toHaveTextContent("“Old idea” will be deleted permanently.");
+    await first.user.click(within(confirm).getByRole("button", { name: "Cancel" }));
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument());
+    expect(inboxTaskTitles()).toEqual(["Keep me", "Old idea"]);
+
+    confirm = await deleteFromMenu(first.user, "Old idea");
+    await first.user.click(within(confirm).getByRole("button", { name: "Delete" }));
+    await waitFor(() => expect(inboxTaskTitles()).toEqual(["Keep me"]));
+    first.unmount();
+
+    await renderApp();
+    await within(inbox()).findByText("Keep me");
+    expect(inboxTaskTitles()).toEqual(["Keep me"]);
   });
 });
 
@@ -146,7 +394,13 @@ describe("Classification", () => {
     ["No", "No", "Eliminate"],
   ])("Urgent %s and Important %s places the Task in %s", async (urgent, important, target) => {
     const { user } = await renderApp();
-    await addTask(user, "Plan the launch", { urgent, important });
+    // Schedule needs a due date and Delegate "Delegated to" (see Quadrant entry rules).
+    await addTask(user, "Plan the launch", {
+      urgent,
+      important,
+      dueDate: target === "Schedule" ? "2027-03-15" : undefined,
+      delegatedTo: target === "Delegate" ? "Ann" : undefined,
+    });
 
     expect(await within(quadrant(target)).findByText("Plan the launch")).toBeVisible();
     expect(inboxTaskTitles()).toEqual([]);
@@ -197,6 +451,7 @@ describe("Drag and drop with the keyboard", () => {
     await within(quadrant("Do")).findByText("Book flights");
 
     await dragWithKeyboard(first.user, "Book flights", "[ArrowRight][ArrowDown]");
+    await answerDelegatePrompt(first.user, "Ann");
     expect(await within(quadrant("Delegate")).findByText("Book flights")).toBeVisible();
     expect(taskTitles(quadrant("Do"))).toEqual([]);
 
@@ -289,6 +544,102 @@ describe("Drag and drop with the keyboard", () => {
     expect(announcement()).toHaveTextContent(
       "Moving Water the plants was cancelled. It is back in Do.",
     );
+  });
+});
+
+/** Fills the "Delegated to" prompt a drop into Delegate opens, and confirms the move. */
+async function answerDelegatePrompt(user: UserEvent, name: string) {
+  const prompt = await screen.findByRole("dialog", { name: "Who is it delegated to?" });
+  const field = within(prompt).getByRole("textbox", { name: "Delegated to" });
+  await user.clear(field);
+  await user.type(field, name);
+  await user.click(within(prompt).getByRole("button", { name: "Move" }));
+  await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+}
+
+describe("Quadrant entry rules when dropping", () => {
+  it("asks for a due date when a Task without one is dropped into Schedule, and Cancel puts it back", async () => {
+    const { user } = await renderApp();
+    await addTask(user, "Plan the offsite");
+    await within(inbox()).findByText("Plan the offsite");
+
+    await dragWithKeyboard(user, "Plan the offsite", "[ArrowRight][ArrowRight]");
+    let prompt = await screen.findByRole("dialog", { name: "When is it due?" });
+    await user.click(within(prompt).getByRole("button", { name: "Cancel" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    expect(inboxTaskTitles()).toEqual(["Plan the offsite"]);
+    expect(taskTitles(quadrant("Schedule"))).toEqual([]);
+
+    await dragWithKeyboard(user, "Plan the offsite", "[ArrowRight][ArrowRight]");
+    prompt = await screen.findByRole("dialog", { name: "When is it due?" });
+    await user.click(within(prompt).getByRole("button", { name: "Move" }));
+    expect(within(prompt).getByRole("alert")).toHaveTextContent("Scheduled tasks need a due date.");
+    await user.type(within(prompt).getByLabelText("Due date"), "2027-03-15");
+    await user.click(within(prompt).getByRole("button", { name: "Move" }));
+
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    expect(taskTitles(quadrant("Schedule"))).toEqual(["Plan the offsite"]);
+    expect(await taskCard("Plan the offsite")).toHaveAccessibleDescription(/Due Mar 15/);
+    expect(inboxTaskTitles()).toEqual([]);
+  });
+
+  it("moves a Task that has a due date into Schedule without asking", async () => {
+    const { user } = await renderApp();
+    await addTask(user, "Dentist", { dueDate: "2027-03-15" });
+    await within(inbox()).findByText("Dentist");
+
+    await dragWithKeyboard(user, "Dentist", "[ArrowRight][ArrowRight]");
+
+    await waitFor(() => expect(taskTitles(quadrant("Schedule"))).toEqual(["Dentist"]));
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  });
+
+  it("asks who a Task dropped into Delegate goes to, requires it, and Cancel puts it back", async () => {
+    const { user } = await renderApp();
+    await addTask(user, "Book the venue", { urgent: "Yes", important: "Yes" });
+    await within(quadrant("Do")).findByText("Book the venue");
+
+    await dragWithKeyboard(user, "Book the venue", "[ArrowRight][ArrowDown]");
+    let prompt = await screen.findByRole("dialog", { name: "Who is it delegated to?" });
+    expect(within(prompt).getByRole("textbox", { name: "Delegated to" })).toHaveValue("");
+    await user.click(within(prompt).getByRole("button", { name: "Move" }));
+    expect(within(prompt).getByRole("alert")).toHaveTextContent(
+      "Enter who the task is delegated to.",
+    );
+    await user.keyboard("{Escape}");
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    expect(taskTitles(quadrant("Do"))).toEqual(["Book the venue"]);
+    expect(taskTitles(quadrant("Delegate"))).toEqual([]);
+
+    await dragWithKeyboard(user, "Book the venue", "[ArrowRight][ArrowDown]");
+    prompt = await screen.findByRole("dialog", { name: "Who is it delegated to?" });
+    await answerDelegatePrompt(user, "Ann");
+    expect(await within(quadrant("Delegate")).findByText("Ann")).toBeVisible();
+    expect(taskTitles(quadrant("Delegate"))).toEqual(["Book the venue"]);
+  });
+
+  it('keeps "Delegated to" hidden after leaving Delegate, and pre-fills it on the way back', async () => {
+    const first = await renderApp();
+    await addTask(first.user, "Book the venue", {
+      urgent: "Yes",
+      important: "No",
+      delegatedTo: "Ann",
+    });
+    await within(quadrant("Delegate")).findByText("Ann");
+
+    await dragWithKeyboard(first.user, "Book the venue", "[ArrowLeft][ArrowLeft]");
+    await waitFor(() => expect(taskTitles(quadrant("Do"))).toEqual(["Book the venue"]));
+    expect(screen.queryByText("Ann")).not.toBeInTheDocument();
+    expect(await taskCard("Book the venue")).not.toHaveAccessibleDescription(/Delegated/);
+    first.unmount();
+
+    const second = await renderApp();
+    await within(quadrant("Do")).findByText("Book the venue");
+    await dragWithKeyboard(second.user, "Book the venue", "[ArrowRight][ArrowDown]");
+    const prompt = await screen.findByRole("dialog", { name: "Who is it delegated to?" });
+    expect(within(prompt).getByRole("textbox", { name: "Delegated to" })).toHaveValue("Ann");
+    await second.user.click(within(prompt).getByRole("button", { name: "Move" }));
+    expect(await within(quadrant("Delegate")).findByText("Ann")).toBeVisible();
   });
 });
 
