@@ -1201,6 +1201,27 @@ describe("How to use", () => {
     await user.keyboard("?");
     expect(screen.getAllByRole("dialog")).toEqual([creation]);
   });
+
+  it("opens with ? from a Task's checkbox, which isn't a text field", async () => {
+    const { user } = await renderApp();
+    await addTask(user, "Water the plants");
+    completeToggle("Water the plants").focus();
+
+    await user.keyboard("?");
+    expect(await screen.findByRole("dialog", { name: "How to use" })).toBeVisible();
+  });
+
+  it("ignores ? while a Task is being moved with the keyboard", async () => {
+    const { user } = await renderApp();
+    await addTask(user, "Water the plants");
+    const card = await taskCard("Water the plants");
+    card.focus();
+
+    await user.keyboard("[Space]");
+    await user.keyboard("?");
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    await user.keyboard("[Escape]");
+  });
 });
 
 describe("Theme", () => {
@@ -1368,7 +1389,7 @@ describe("Language", () => {
       expect(within(dialog).getByRole("heading", { name: section })).toBeVisible();
     }
     expect(dialog).toHaveTextContent(/Toque e segure uma tarefa para pegá-la/);
-    expect(dialog).toHaveTextContent(/No campo de adicionar, abra a janela Nova tarefa/);
+    expect(dialog).toHaveTextContent(/No campo Adicionar uma tarefa, abra a janela Nova tarefa/);
     expect(within(dialog).getAllByText("Espaço", { selector: "kbd" }).length).toBeGreaterThan(0);
     expect(within(dialog).getByRole("button", { name: "Fechar" })).toBeVisible();
   });

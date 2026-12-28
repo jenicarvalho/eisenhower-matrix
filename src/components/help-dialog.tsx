@@ -6,6 +6,7 @@ import {
   DialogContent,
   DialogDescription,
   DialogTitle,
+  DialogTrigger,
 } from "@/components/ui/dialog";
 import { m } from "@/paraglide/messages.js";
 
@@ -14,24 +15,25 @@ const ICON_BUTTON =
 
 /**
  * The header's help button and the "How to use" dialog it opens. The `?` key opens it too,
- * unless focus is in a text field or another dialog is open. Closing it hands focus back to
- * whatever had it, whichever way it was opened.
+ * unless focus is in a text field, another dialog is open or a Task is being moved. Closing it
+ * hands focus back to whatever had it, whichever way it was opened.
  */
 export function HelpDialog() {
   const [open, setOpen] = useState(false);
   const returnFocusTo = useRef<HTMLElement | null>(null);
 
-  function show() {
-    returnFocusTo.current = focusedElement();
-    setOpen(true);
+  function changeOpen(next: boolean) {
+    if (next) returnFocusTo.current = focusedElement();
+    setOpen(next);
   }
 
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
       if (event.key !== "?" || event.defaultPrevented) return;
       if (event.ctrlKey || event.metaKey || event.altKey) return;
-      if (isTextField(event.target) || isDialogOpen()) return;
+      if (isTextField(event.target) || isDialogOpen() || isMovingTask()) return;
       event.preventDefault();
+      // As changeOpen(true), inlined: the ref and setter are stable, so the listener is too.
       returnFocusTo.current = focusedElement();
       setOpen(true);
     }
@@ -40,17 +42,10 @@ export function HelpDialog() {
   }, []);
 
   return (
-    <Dialog open={open} onOpenChange={(next) => (next ? show() : setOpen(false))}>
-      <button
-        type="button"
-        aria-label={m.help_title()}
-        aria-haspopup="dialog"
-        title={m.help_title()}
-        onClick={show}
-        className={ICON_BUTTON}
-      >
+    <Dialog open={open} onOpenChange={changeOpen}>
+      <DialogTrigger aria-label={m.help_title()} title={m.help_title()} className={ICON_BUTTON}>
         <CircleHelp aria-hidden className="size-[18px]" />
-      </button>
+      </DialogTrigger>
       <DialogContent
         className="max-h-[calc(100dvh-2rem)] max-w-lg overflow-y-auto"
         onCloseAutoFocus={(event) => {
@@ -124,9 +119,28 @@ function focusedElement() {
   return document.activeElement instanceof HTMLElement ? document.activeElement : null;
 }
 
+/** Where `?` is typed, or picks an option: text inputs, text areas, selects, editable content. */
 function isTextField(target: EventTarget | null) {
   if (!(target instanceof HTMLElement)) return false;
-  return target.isContentEditable || target.matches("input, textarea, select");
+  if (target.isContentEditable || target.matches("textarea, select")) return true;
+  return target instanceof HTMLInputElement && !NON_TEXT_INPUTS.has(target.type);
+}
+
+const NON_TEXT_INPUTS = new Set([
+  "button",
+  "checkbox",
+  "color",
+  "file",
+  "image",
+  "radio",
+  "range",
+  "reset",
+  "submit",
+]);
+
+/** dnd-kit marks the Task being moved with the keyboard as pressed; its keys still drive it. */
+function isMovingTask() {
+  return document.activeElement?.matches('[aria-pressed="true"]') ?? false;
 }
 
 function isDialogOpen() {
