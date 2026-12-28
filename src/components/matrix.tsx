@@ -1,10 +1,12 @@
 import { useDroppable } from "@dnd-kit/core";
 import { Ban, CalendarClock, type LucideIcon, Users, Zap } from "lucide-react";
-import { useId } from "react";
+import { useId, useState } from "react";
+import { ConfirmDialog } from "@/components/confirm-dialog";
 import { type Lists, LOCATION_LABELS } from "@/components/locations";
 import { TaskCount } from "@/components/task-count";
 import { TaskList } from "@/components/task-list";
-import type { Quadrant as QuadrantLocation, Task } from "@/data";
+import { Button } from "@/components/ui/button";
+import { type Quadrant as QuadrantLocation, type Task, useTaskActions } from "@/data";
 import { cn } from "@/lib/utils";
 import { m } from "@/paraglide/messages.js";
 
@@ -55,8 +57,37 @@ function Quadrant({
           {LOCATION_LABELS[location]()}
         </h2>
         <TaskCount count={tasks.length} />
+        {location === "eliminate" && <ArchiveAll quadrant={location} count={tasks.length} />}
       </div>
       <TaskList location={location} tasks={tasks} emptyHint={m.quadrant_empty()} />
     </section>
+  );
+}
+
+/** Archives every Task in the Quadrant after confirming. Disabled while it is empty. */
+function ArchiveAll({ quadrant, count }: { quadrant: QuadrantLocation; count: number }) {
+  const { archiveQuadrant } = useTaskActions();
+  const [confirming, setConfirming] = useState(false);
+
+  return (
+    <>
+      <Button
+        variant="ghost"
+        size="sm"
+        disabled={count === 0}
+        onClick={() => setConfirming(true)}
+        className="-my-1.5 -mr-2 text-primary hover:bg-primary/10"
+      >
+        {m.archive_all()}
+      </Button>
+      <ConfirmDialog
+        open={confirming}
+        onOpenChange={setConfirming}
+        title={m.archive_all_confirm_title()}
+        body={m.archive_all_confirm_body({ count, list: LOCATION_LABELS[quadrant]() })}
+        confirmLabel={m.archive_all()}
+        onConfirm={() => archiveQuadrant(quadrant)}
+      />
+    </>
   );
 }

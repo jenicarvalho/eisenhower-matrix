@@ -1,5 +1,8 @@
 import { type RefObject, useEffect, useRef, useState } from "react";
+import { ArchivePanel } from "@/components/archive-panel";
 import { ThemeToggle } from "@/components/theme";
+import { Button } from "@/components/ui/button";
+import { useCompletedCount, useTaskActions } from "@/data";
 import { cn } from "@/lib/utils";
 import { m } from "@/paraglide/messages.js";
 
@@ -30,7 +33,11 @@ export function Header() {
           >
             {m.app_name()}
           </span>
-          <ThemeToggle />
+          <div className="flex items-center gap-2">
+            <ClearCompleted />
+            <ArchivePanel />
+            <ThemeToggle />
+          </div>
         </div>
       </div>
       <header className="mx-auto max-w-6xl px-4 pt-4 pb-8 sm:px-6 sm:pt-8">
@@ -40,6 +47,23 @@ export function Header() {
         <p className="mt-2 text-lg text-muted-foreground sm:text-xl">{m.app_tagline()}</p>
       </header>
     </>
+  );
+}
+
+/** Archives every completed Task. Disabled while there is none. */
+function ClearCompleted() {
+  const completed = useCompletedCount();
+  const { archiveCompleted } = useTaskActions();
+  return (
+    <Button
+      variant="ghost"
+      size="sm"
+      disabled={completed === 0}
+      onClick={archiveCompleted}
+      className="text-primary hover:bg-primary/10"
+    >
+      {m.clear_completed()}
+    </Button>
   );
 }
 

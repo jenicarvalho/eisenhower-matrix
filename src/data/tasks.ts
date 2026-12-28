@@ -1,8 +1,8 @@
-import { eq, isNull, useLiveQuery } from "@tanstack/react-db";
+import { and, eq, isNull, not, useLiveQuery } from "@tanstack/react-db";
 import { generateKeyBetween } from "fractional-indexing";
 import type { EntryDetails } from "./entry-rules";
 import { useStore } from "./provider";
-import type { Location, Task } from "./types";
+import type { Location, Quadrant, Task } from "./types";
 
 /** Unarchived Tasks in a Location: uncompleted first, then by manual order. */
 export function useTasks(location: Location): Task[] {
@@ -16,6 +16,29 @@ export function useTasks(location: Location): Task[] {
       .orderBy(({ task }) => task.order, { direction: "asc", stringSort: "lexical" }),
   );
   return data;
+}
+
+/** The Archive: archived Tasks, newest-archived first. */
+export function useArchivedTasks(): Task[] {
+  const { tasks } = useStore();
+  const { data } = useLiveQuery((q) =>
+    q
+      .from({ task: tasks })
+      .where(({ task }) => not(isNull(task.archivedAt)))
+      .orderBy(({ task }) => task.archivedAt, { direction: "desc", stringSort: "lexical" }),
+  );
+  return data;
+}
+
+/** How many unarchived Tasks are completed, across every Location. */
+export function useCompletedCount(): number {
+  const { tasks } = useStore();
+  const { data } = useLiveQuery((q) =>
+    q
+      .from({ task: tasks })
+      .where(({ task }) => and(eq(task.completed, true), isNull(task.archivedAt))),
+  );
+  return data.length;
 }
 
 /** The input to `createTask`. Description and due date are optional. */
@@ -62,6 +85,8 @@ export function useTaskActions() {
   /**
    * Moves a Task to a Location, between the Tasks rendered just above (`after`) and
    * just below (`before`) the drop position; null means the top or the bottom.
+   * Open and completed Tasks sort apart, so a drop on the other group's side lands at the
+   * nearest edge of the Task's own group.
    * Only the moved Task's record is rewritten: its neighbors keep their order. `details`
    * are written with the move, for what the target Quadrant requires (see `missingForEntry`).
    */
@@ -72,14 +97,18 @@ export function useTaskActions() {
   ) {
     const current = tasks.get(id);
     if (!current) return;
-    const above = to.after ? (tasks.get(to.after)?.order ?? null) : null;
-    const below = to.before ? (tasks.get(to.before)?.order ?? null) : null;
+    const [above, below] = neighborsInGroup(
+      listed(tasks.toArray, to.location).filter((task) => task.id !== id),
+      current.completed,
+      to.after ? tasks.get(to.after) : undefined,
+      to.before ? tasks.get(to.before) : undefined,
+    );
     // Every write sends the full record (see the spec's data module notes).
     const next: Task = {
       ...current,
       ...details,
       location: to.location,
-      order: generateKeyBetween(above, below),
+      order: generateKeyBetween(above?.order ?? null, below?.order ?? null),
     };
     tasks.update(id, (draft) => Object.assign(draft, next));
   }
@@ -99,12 +128,76 @@ export function useTaskActions() {
     tasks.update(id, (draft) => Object.assign(draft, next));
   }
 
+  /**
+   * Completes or reopens a Task, and moves it to the end of its new group: the very bottom
+   * of its list when completed, just above the completed Tasks when reopened.
+   */
+  function toggleCompleted(id: string) {
+    const current = tasks.get(id);
+    if (!current) return;
+    // Each group sorts on its own, so an order after every other Task's ends either group.
+    let last: string | null = null;
+    for (const task of listed(tasks.toArray, current.location)) {
+      if (task.id !== id && (last === null || task.order > last)) last = task.order;
+    }
+    // Every write sends the full record (see the spec's data module notes).
+    const next: Task = {
+      ...current,
+      completed: !current.completed,
+      order: generateKeyBetween(last, null),
+    };
+    tasks.update(id, (draft) => Object.assign(draft, next));
+  }
+
+  /** Archives the unarchived Tasks that match, keeping their Location for Restore. */
+  function archiveWhere(matches: (task: Task) => boolean) {
+    const archivedAt = new Date().toISOString();
+    for (const current of tasks.toArray) {
+      if (current.archivedAt !== null || !matches(current)) continue;
+      // Every write sends the full record (see the spec's data module notes).
+      const next: Task = { ...current, archivedAt };
+      tasks.update(current.id, (draft) => Object.assign(draft, next));
+    }
+  }
+
+  /** "Clear completed": archives every completed Task, in every Location. */
+  function archiveCompleted() {
+    archiveWhere((task) => task.completed);
+  }
+
+  /** "Archive all": archives every Task in a Quadrant, completed or not. */
+  function archiveQuadrant(quadrant: Quadrant) {
+    archiveWhere((task) => task.location === quadrant);
+  }
+
+  /** Takes a Task out of the Archive, back to the top of the Location it was archived from. */
+  function restoreTask(id: string) {
+    const current = tasks.get(id);
+    if (!current || current.archivedAt === null) return;
+    // Every write sends the full record (see the spec's data module notes).
+    const next: Task = {
+      ...current,
+      archivedAt: null,
+      order: generateKeyBetween(null, firstOrder(tasks.toArray, current.location)),
+    };
+    tasks.update(id, (draft) => Object.assign(draft, next));
+  }
+
   /** Removes a Task for good. */
   function deleteTask(id: string) {
     if (tasks.has(id)) tasks.delete(id);
   }
 
-  return { createTask, moveTask, updateTask, deleteTask };
+  return {
+    createTask,
+    moveTask,
+    updateTask,
+    toggleCompleted,
+    archiveCompleted,
+    archiveQuadrant,
+    restoreTask,
+    deleteTask,
+  };
 }
 
 function firstOrder(all: Task[], location: Location): string | null {
@@ -114,4 +207,35 @@ function firstOrder(all: Task[], location: Location): string | null {
     if (first === null || task.order < first) first = task.order;
   }
   return first;
+}
+
+/** The unarchived Tasks of a Location as they render: open first, then by order. */
+function listed(all: Task[], location: Location): Task[] {
+  return all
+    .filter((task) => task.location === location && task.archivedAt === null)
+    .sort(
+      (a, b) =>
+        Number(a.completed) - Number(b.completed) ||
+        (a.order < b.order ? -1 : a.order > b.order ? 1 : 0),
+    );
+}
+
+/**
+ * The Tasks to order a moved Task between, from the drop's neighbors in `others` (the
+ * target list as rendered, without the moved Task), kept within the moved Task's group.
+ * An open Task dropped among completed ones goes to the end of the open Tasks; a completed
+ * Task dropped among open ones goes to the top of the completed Tasks.
+ */
+function neighborsInGroup(
+  others: Task[],
+  completed: boolean,
+  above: Task | undefined,
+  below: Task | undefined,
+): [Task | undefined, Task | undefined] {
+  if (completed) {
+    if (below && !below.completed) return [undefined, others.find((task) => task.completed)];
+    return [above?.completed ? above : undefined, below];
+  }
+  if (above?.completed) return [others.filter((task) => !task.completed).at(-1), undefined];
+  return [above, below?.completed ? undefined : below];
 }

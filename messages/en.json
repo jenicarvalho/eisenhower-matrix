@@ -60,5 +60,28 @@
   "prompt_schedule_body": "Tasks in Schedule need a due date.",
   "prompt_delegate_title": "Who is it delegated to?",
   "prompt_delegate_body": "Tasks in Delegate show who they were handed to.",
-  "move": "Move"
+  "move": "Move",
+  "task_complete": "Complete “{title}”",
+  "clear_completed": "Clear completed",
+  "archive_title": "Archive",
+  "archive_description": "Archived tasks are hidden from the Inbox and the Matrix.",
+  "archive_empty_title": "Nothing archived yet",
+  "archive_empty_body": "Completed and eliminated tasks you archive will show up here.",
+  "archive_origin": "From {list}",
+  "archive_all": "Archive all",
+  "archive_all_confirm_title": "Archive all?",
+  "archive_all_confirm_body": [
+    {
+      "declarations": ["input count", "input list", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "The {count} task in {list} will move to the Archive.",
+        "countPlural=other": "The {count} tasks in {list} will move to the Archive."
+      }
+    }
+  ],
+  "restore": "Restore",
+  "restore_task": "Restore “{title}”",
+  "delete_permanently": "Delete “{title}” permanently",
+  "close": "Close"
 }
