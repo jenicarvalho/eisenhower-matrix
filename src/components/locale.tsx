@@ -48,12 +48,13 @@ export function LocaleProvider({ children }: { children: ReactNode }) {
 const LANGUAGE_OPTIONS: { value: Locale; name: string; abbreviation: string }[] = [
   { value: "en", name: "English", abbreviation: "EN" },
   { value: "pt-BR", name: "Português (Brasil)", abbreviation: "PT" },
+  { value: "it", name: "Italiano", abbreviation: "IT" },
 ];
 
 /** Set when the user switches, so the remounted selector takes focus back. */
 let refocusLanguageSelect = false;
 
-/** The header's language selector: a native select under a compact "EN" / "PT" face. */
+/** The header's language selector: a native select under a compact abbreviation of the active language. */
 export function LanguageSelect() {
   const active = useActiveLocale();
   const { setLocale } = usePreferenceActions();
