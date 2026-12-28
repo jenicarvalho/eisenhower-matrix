@@ -1,6 +1,6 @@
 import { useLiveQuery } from "@tanstack/react-db";
 import { useStore } from "./provider";
-import { PREFERENCES_ID, type Preferences, type Theme } from "./types";
+import { type Locale, PREFERENCES_ID, type Preferences, type Theme } from "./types";
 
 /**
  * A plain copy of the Theme for the inline script in index.html, which runs
@@ -35,5 +35,9 @@ export function usePreferenceActions() {
     localStorage.setItem(THEME_MIRROR_KEY, theme);
   }
 
-  return { setTheme };
+  function setLocale(locale: Locale) {
+    save({ locale });
+  }
+
+  return { setTheme, setLocale };
 }

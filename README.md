@@ -82,7 +82,7 @@ pnpm dev
 | `pnpm dev`        | Starts the development server                                |
 | `pnpm build`      | Compiles the messages, type-checks and builds for production |
 | `pnpm preview`    | Serves the production build locally                          |
-| `pnpm i18n`       | Compiles the translation messages into typed functions       |
+| `pnpm i18n`       | Checks every locale has all keys, then compiles the messages |
 | `pnpm typecheck`  | Compiles the messages and runs the TypeScript checker        |
 | `pnpm test`       | Runs the tests once                                          |
 | `pnpm test:watch` | Runs the tests in watch mode                                 |

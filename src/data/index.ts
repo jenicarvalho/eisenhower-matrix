@@ -6,6 +6,7 @@ export {
   missingForEntry,
   promptForEntry,
 } from "./entry-rules";
+export { resolveLocale } from "./locale";
 export { isOverdue } from "./overdue";
 export { usePreferenceActions, usePreferences } from "./preferences";
 export { DataProvider } from "./provider";

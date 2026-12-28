@@ -1,5 +1,7 @@
+import { ListChecks } from "lucide-react";
 import { type RefObject, useEffect, useRef, useState } from "react";
 import { ArchivePanel } from "@/components/archive-panel";
+import { LanguageSelect } from "@/components/locale";
 import { ThemeToggle } from "@/components/theme";
 import { Button } from "@/components/ui/button";
 import { useCompletedCount, useTaskActions } from "@/data";
@@ -27,15 +29,16 @@ export function Header() {
           <span
             aria-hidden
             className={cn(
-              "font-semibold text-[17px] tracking-tight transition-opacity duration-300",
+              "min-w-0 truncate font-semibold text-[17px] tracking-tight transition-opacity duration-300",
               collapsed ? "opacity-100" : "opacity-0",
             )}
           >
             {m.app_name()}
           </span>
-          <div className="flex items-center gap-2">
+          <div className="flex shrink-0 items-center gap-1 sm:gap-2">
             <ClearCompleted />
             <ArchivePanel />
+            <LanguageSelect />
             <ThemeToggle />
           </div>
         </div>
@@ -50,7 +53,7 @@ export function Header() {
   );
 }
 
-/** Archives every completed Task. Disabled while there is none. */
+/** Archives every completed Task. Disabled while there is none. Icon-only on narrow screens. */
 function ClearCompleted() {
   const completed = useCompletedCount();
   const { archiveCompleted } = useTaskActions();
@@ -60,9 +63,12 @@ function ClearCompleted() {
       size="sm"
       disabled={completed === 0}
       onClick={archiveCompleted}
-      className="text-primary hover:bg-primary/10"
+      title={m.clear_completed()}
+      className="text-primary hover:bg-primary/10 max-sm:size-8 max-sm:px-0"
     >
-      {m.clear_completed()}
+      {/* On narrow screens the bar has only room for the icon; the label stays for screen readers. */}
+      <ListChecks aria-hidden className="size-[18px] sm:hidden" />
+      <span className="max-sm:sr-only">{m.clear_completed()}</span>
     </Button>
   );
 }
