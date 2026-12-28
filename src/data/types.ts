@@ -15,7 +15,7 @@ export type Task = {
 };
 
 export type Theme = "light" | "dark" | "system";
-export type Locale = "en" | "pt-BR";
+export type Locale = "en" | "pt-BR" | "it";
 
 export type Preferences = {
   id: typeof PREFERENCES_ID;

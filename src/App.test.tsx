@@ -1579,7 +1579,7 @@ describe("Language", () => {
     vi.useRealTimers();
   });
 
-  function languageSelect(name: "Language" | "Idioma") {
+  function languageSelect(name: "Language" | "Idioma" | "Lingua") {
     return screen.getByRole("combobox", { name });
   }
 
@@ -1623,6 +1623,37 @@ describe("Language", () => {
     expect(html).toHaveAttribute("lang", "en");
   });
 
+  it("switches every visible string and date to Italian at once, and remembers it", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2027-03-01T09:00:00"));
+    const first = await renderApp();
+    await addTask(first.user, "Renew passport", { dueDate: "2027-03-15" });
+
+    await first.user.selectOptions(languageSelect("Language"), "Italiano");
+
+    expect(screen.getByRole("heading", { level: 1, name: "Matrice di Eisenhower" })).toBeVisible();
+    expect(screen.getByText("Concentrati su ciò che conta.")).toBeVisible();
+    expect(screen.getByRole("textbox", { name: "Aggiungi un'attività" })).toBeVisible();
+    const matrix = screen.getByRole("region", { name: "Matrice" });
+    for (const name of ["Fai", "Pianifica", "Delega", "Elimina"]) {
+      expect(within(matrix).getByRole("region", { name })).toBeVisible();
+    }
+    expect(within(matrix).getAllByText("Trascina qui le attività")).toHaveLength(4);
+    const card = screen.getByRole("button", { name: "Renew passport" });
+    expect(within(card).getByText("15 mar")).toBeVisible();
+    expect(card).toHaveAccessibleDescription(/Scade il 15 mar/);
+    expect(screen.getByRole("button", { name: "Cancella completate" })).toBeVisible();
+    expect(html).toHaveAttribute("lang", "it");
+    expect(document.title).toBe("Matrice di Eisenhower");
+    expect(languageSelect("Lingua")).toHaveFocus();
+    first.unmount();
+
+    await renderApp();
+    expect(screen.getByRole("heading", { level: 1, name: "Matrice di Eisenhower" })).toBeVisible();
+    expect(languageSelect("Lingua")).toHaveValue("it");
+    expect(html).toHaveAttribute("lang", "it");
+  });
+
   it("opens in Portuguese on a first visit from a Portuguese browser", async () => {
     vi.spyOn(navigator, "language", "get").mockReturnValue("pt-BR");
     await renderApp();
@@ -1630,6 +1661,15 @@ describe("Language", () => {
     expect(screen.getByRole("heading", { level: 1, name: "Matriz de Eisenhower" })).toBeVisible();
     expect(languageSelect("Idioma")).toHaveValue("pt-BR");
     expect(html).toHaveAttribute("lang", "pt-BR");
+  });
+
+  it("opens in Italian on a first visit from an Italian browser", async () => {
+    vi.spyOn(navigator, "language", "get").mockReturnValue("it-IT");
+    await renderApp();
+
+    expect(screen.getByRole("heading", { level: 1, name: "Matrice di Eisenhower" })).toBeVisible();
+    expect(languageSelect("Lingua")).toHaveValue("it");
+    expect(html).toHaveAttribute("lang", "it");
   });
 
   it("opens in English on a first visit from any other browser language", async () => {
@@ -1708,6 +1748,29 @@ describe("Language", () => {
     await user.keyboard("[Escape]");
     expect(screen.getByRole("status")).toHaveTextContent(
       "Movimentação de Regar cancelada. A tarefa voltou para a lista Caixa de entrada.",
+    );
+  });
+  it("announces drags in Italian", async () => {
+    vi.spyOn(navigator, "language", "get").mockReturnValue("it-IT");
+    const { user } = await renderApp();
+    await user.type(
+      screen.getByRole("textbox", { name: "Aggiungi un'attività" }),
+      "Annaffia{Enter}",
+    );
+    const dialog = await screen.findByRole("dialog", { name: "Nuova attività" });
+    await user.click(within(dialog).getByRole("button", { name: "Salva" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+
+    const card = await taskCard("Annaffia");
+    expect(card).toHaveAccessibleDescription(/Per prendere un'attività, premi Spazio/);
+    card.focus();
+    await user.keyboard("[Space]");
+    expect(screen.getByRole("status")).toHaveTextContent(
+      "Hai preso Annaffia, posizione 1 di 1 nell'elenco In arrivo.",
+    );
+    await user.keyboard("[Escape]");
+    expect(screen.getByRole("status")).toHaveTextContent(
+      "Spostamento di Annaffia annullato. L'attività è tornata nell'elenco In arrivo.",
     );
   });
 });

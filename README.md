@@ -47,7 +47,7 @@ Each Quadrant has its own behavior:
 
 A Task is **Overdue** when its due date is before today and it is not completed. Its due-date badge turns red, but it is never moved automatically: Classification stays in your hands.
 
-The app also works offline, can be installed as a PWA, saves every change in the browser, comes in English and Brazilian Portuguese, and has Light, Dark and System themes.
+The app also works offline, can be installed as a PWA, saves every change in the browser, comes in English, Brazilian Portuguese and Italian, and has Light, Dark and System themes.
 
 ## Tech stack
 
