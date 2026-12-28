@@ -1,15 +1,7 @@
 import { SortableContext, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable";
-import { CalendarDays, Ellipsis, Trash2, UserRound } from "lucide-react";
+import { CalendarDays, Check, Ellipsis, Trash2, UserRound } from "lucide-react";
 import { createContext, type KeyboardEvent, use, useId, useState } from "react";
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogTitle,
-} from "@/components/ui/alert-dialog";
-import { Button } from "@/components/ui/button";
+import { ConfirmDialog } from "@/components/confirm-dialog";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -115,8 +107,31 @@ function SortableTask({ task }: { task: Task }) {
       >
         <TaskCard task={task} titleId={titleId} detailsId={detailsId} />
       </div>
-      {!isDragging && <TaskMenu task={task} />}
+      {!isDragging && (
+        <>
+          <CompleteToggle task={task} />
+          <TaskMenu task={task} />
+        </>
+      )}
     </li>
+  );
+}
+
+/**
+ * The round checkbox. It sits over the card's circle rather than inside the card, so
+ * ticking it neither opens the Task nor picks it up.
+ */
+function CompleteToggle({ task }: { task: Task }) {
+  const { toggleCompleted } = useTaskActions();
+  return (
+    <input
+      type="checkbox"
+      checked={task.completed}
+      onChange={() => toggleCompleted(task.id)}
+      aria-label={m.task_complete({ title: task.title })}
+      // Invisible itself: the card draws the circle underneath, and the ring shows focus.
+      className="absolute top-2 left-2.5 size-[26px] cursor-pointer appearance-none rounded-full outline-none focus-visible:ring-2 focus-visible:ring-primary"
+    />
   );
 }
 
@@ -141,24 +156,15 @@ function TaskMenu({ task }: { task: Task }) {
           </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
-      <AlertDialog open={confirming} onOpenChange={setConfirming}>
-        <AlertDialogContent>
-          <AlertDialogTitle>{m.delete_confirm_title()}</AlertDialogTitle>
-          <AlertDialogDescription>
-            {m.delete_confirm_body({ title: task.title })}
-          </AlertDialogDescription>
-          <div className="flex justify-end gap-2">
-            <AlertDialogCancel asChild>
-              <Button variant="ghost">{m.cancel()}</Button>
-            </AlertDialogCancel>
-            <AlertDialogAction asChild>
-              <Button variant="destructive" onClick={() => deleteTask(task.id)}>
-                {m.delete()}
-              </Button>
-            </AlertDialogAction>
-          </div>
-        </AlertDialogContent>
-      </AlertDialog>
+      <ConfirmDialog
+        open={confirming}
+        onOpenChange={setConfirming}
+        title={m.delete_confirm_title()}
+        body={m.delete_confirm_body({ title: task.title })}
+        confirmLabel={m.delete()}
+        destructive
+        onConfirm={() => deleteTask(task.id)}
+      />
     </>
   );
 }
@@ -184,13 +190,26 @@ export function TaskCard({
         lifted && "cursor-grabbing bg-card shadow-lg ring-1 ring-black/5 dark:ring-white/10",
       )}
     >
-      {/* Visual only until completing Tasks lands (#6), so it isn't announced as a control. */}
+      {/* The look of the checkbox, which is laid over it (see CompleteToggle). */}
       <span
         aria-hidden
-        className="mt-0.5 size-[18px] shrink-0 rounded-full border-[1.5px] border-muted-foreground/40"
-      />
+        className={cn(
+          "mt-0.5 grid size-[18px] shrink-0 place-items-center rounded-full border-[1.5px] transition-colors",
+          task.completed
+            ? "border-primary bg-primary text-primary-foreground"
+            : "border-muted-foreground/40",
+        )}
+      >
+        {task.completed && <Check aria-hidden strokeWidth={1.5} className="size-3" />}
+      </span>
       <div className="grid min-w-0 gap-1">
-        <span id={titleId} className="break-words">
+        <span
+          id={titleId}
+          className={cn(
+            "break-words transition-colors",
+            task.completed && "text-muted-foreground line-through",
+          )}
+        >
           {task.title}
         </span>
         <div id={detailsId} className="flex flex-wrap items-center gap-x-3 gap-y-1 empty:hidden">

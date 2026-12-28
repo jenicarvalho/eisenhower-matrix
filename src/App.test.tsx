@@ -386,6 +386,277 @@ describe("Delete", () => {
   });
 });
 
+function completeToggle(title: string) {
+  return screen.getByRole("checkbox", { name: `Complete “${title}”` });
+}
+
+describe("Completing", () => {
+  it("strikes a ticked Task through and sinks it below the open ones; unticking reopens it, and both persist", async () => {
+    const first = await renderApp();
+    await addTask(first.user, "Walk the dog");
+    await addTask(first.user, "Pay rent");
+    await addTask(first.user, "Buy milk");
+    await within(inbox()).findByText("Buy milk");
+    expect(inboxTaskTitles()).toEqual(["Buy milk", "Pay rent", "Walk the dog"]);
+
+    await first.user.click(completeToggle("Buy milk"));
+    await waitFor(() =>
+      expect(inboxTaskTitles()).toEqual(["Pay rent", "Walk the dog", "Buy milk"]),
+    );
+    expect(completeToggle("Buy milk")).toBeChecked();
+    expect(completeToggle("Pay rent")).not.toBeChecked();
+    first.unmount();
+
+    const second = await renderApp();
+    await within(inbox()).findByText("Buy milk");
+    expect(inboxTaskTitles()).toEqual(["Pay rent", "Walk the dog", "Buy milk"]);
+    expect(completeToggle("Buy milk")).toBeChecked();
+
+    await second.user.click(completeToggle("Buy milk"));
+    await waitFor(() => expect(completeToggle("Buy milk")).not.toBeChecked());
+    // Reopened, it leaves the bottom for the end of the open Tasks; with nothing else
+    // completed, that is where it already is.
+    await second.user.click(completeToggle("Pay rent"));
+    await waitFor(() =>
+      expect(inboxTaskTitles()).toEqual(["Walk the dog", "Buy milk", "Pay rent"]),
+    );
+    second.unmount();
+
+    await renderApp();
+    await within(inbox()).findByText("Buy milk");
+    expect(inboxTaskTitles()).toEqual(["Walk the dog", "Buy milk", "Pay rent"]);
+    expect(completeToggle("Buy milk")).not.toBeChecked();
+  });
+
+  it("sinks completed Tasks to the bottom of a Quadrant too, without opening the Task", async () => {
+    const { user } = await renderApp();
+    await addTask(user, "File taxes", { urgent: "Yes", important: "Yes" });
+    await addTask(user, "Fix the leak", { urgent: "Yes", important: "Yes" });
+    await within(quadrant("Do")).findByText("Fix the leak");
+
+    await user.click(completeToggle("Fix the leak"));
+    await waitFor(() => expect(taskTitles(quadrant("Do"))).toEqual(["File taxes", "Fix the leak"]));
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  });
+
+  it("keeps completed Tasks at the bottom when an open Task is dragged among them", async () => {
+    const first = await renderApp();
+    await addTask(first.user, "Pay rent");
+    await addTask(first.user, "Buy milk");
+    await within(inbox()).findByText("Buy milk");
+    // Complete both, then reopen one, so the open Task was ordered after a completed one.
+    await first.user.click(completeToggle("Pay rent"));
+    await first.user.click(completeToggle("Buy milk"));
+    await first.user.click(completeToggle("Pay rent"));
+    await addTask(first.user, "Walk the dog");
+    await waitFor(() =>
+      expect(inboxTaskTitles()).toEqual(["Walk the dog", "Pay rent", "Buy milk"]),
+    );
+
+    // Between the open "Pay rent" and the completed "Buy milk", the end of the open Tasks.
+    await dragWithKeyboard(first.user, "Walk the dog", "[ArrowDown]");
+    await waitFor(() =>
+      expect(inboxTaskTitles()).toEqual(["Pay rent", "Walk the dog", "Buy milk"]),
+    );
+    first.unmount();
+
+    await renderApp();
+    await within(inbox()).findByText("Buy milk");
+    expect(inboxTaskTitles()).toEqual(["Pay rent", "Walk the dog", "Buy milk"]);
+  });
+});
+
+describe("Clear completed", () => {
+  it("archives completed Tasks from every list, and is disabled when there are none", async () => {
+    const first = await renderApp();
+    const clear = screen.getByRole("button", { name: "Clear completed" });
+    expect(clear).toBeDisabled();
+
+    await addTask(first.user, "Buy milk");
+    await addTask(first.user, "Pay rent");
+    await addTask(first.user, "Fix the leak", { urgent: "Yes", important: "Yes" });
+    await addTask(first.user, "Drop the gym", { urgent: "No", important: "No" });
+    await within(quadrant("Eliminate")).findByText("Drop the gym");
+    expect(clear).toBeDisabled();
+
+    await first.user.click(completeToggle("Buy milk"));
+    await first.user.click(completeToggle("Fix the leak"));
+    await waitFor(() => expect(clear).toBeEnabled());
+    await first.user.click(clear);
+
+    await waitFor(() => expect(inboxTaskTitles()).toEqual(["Pay rent"]));
+    expect(taskTitles(quadrant("Do"))).toEqual([]);
+    expect(taskTitles(quadrant("Eliminate"))).toEqual(["Drop the gym"]);
+    expect(clear).toBeDisabled();
+    first.unmount();
+
+    await renderApp();
+    await within(inbox()).findByText("Pay rent");
+    expect(inboxTaskTitles()).toEqual(["Pay rent"]);
+    expect(taskTitles(quadrant("Do"))).toEqual([]);
+  });
+});
+
+describe("Archive all on Eliminate", () => {
+  it("archives every Task in Eliminate after confirming, and is disabled when Eliminate is empty", async () => {
+    const first = await renderApp();
+    const archiveAll = within(quadrant("Eliminate")).getByRole("button", { name: "Archive all" });
+    expect(archiveAll).toBeDisabled();
+
+    await addTask(first.user, "Drop the gym", { urgent: "No", important: "No" });
+    await addTask(first.user, "Sort old photos", { urgent: "No", important: "No" });
+    await addTask(first.user, "Fix the leak", { urgent: "Yes", important: "Yes" });
+    await within(quadrant("Eliminate")).findByText("Sort old photos");
+    await first.user.click(completeToggle("Drop the gym"));
+    expect(archiveAll).toBeEnabled();
+
+    await first.user.click(archiveAll);
+    let confirm = await screen.findByRole("alertdialog", { name: "Archive all?" });
+    expect(confirm).toHaveTextContent("The 2 tasks in Eliminate will move to the Archive.");
+    await first.user.click(within(confirm).getByRole("button", { name: "Cancel" }));
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument());
+    expect(taskTitles(quadrant("Eliminate"))).toEqual(["Sort old photos", "Drop the gym"]);
+
+    await first.user.click(archiveAll);
+    confirm = await screen.findByRole("alertdialog", { name: "Archive all?" });
+    await first.user.click(within(confirm).getByRole("button", { name: "Archive all" }));
+
+    await waitFor(() => expect(taskTitles(quadrant("Eliminate"))).toEqual([]));
+    expect(taskTitles(quadrant("Do"))).toEqual(["Fix the leak"]);
+    expect(archiveAll).toBeDisabled();
+    first.unmount();
+
+    const second = await renderApp();
+    await within(quadrant("Do")).findByText("Fix the leak");
+    expect(taskTitles(quadrant("Eliminate"))).toEqual([]);
+    const archive = await openArchive(second.user);
+    expect(within(archive).getAllByRole("listitem")).toHaveLength(2);
+  });
+});
+
+async function openArchive(user: UserEvent) {
+  await user.click(screen.getByRole("button", { name: "Archive" }));
+  return screen.findByRole("dialog", { name: "Archive" });
+}
+
+/** Expects the archived Tasks top to bottom: each row is named by its title and described by its origin. */
+function expectArchived(archive: HTMLElement, rows: [title: string, origin: string][]) {
+  const items = within(archive).queryAllByRole("listitem");
+  expect(items).toHaveLength(rows.length);
+  rows.forEach(([title, origin], i) => {
+    expect(items[i]).toHaveAccessibleName(title);
+    expect(items[i]).toHaveAccessibleDescription(`From ${origin}`);
+  });
+}
+
+describe("Archive panel", () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("shows a friendly empty state when nothing is archived", async () => {
+    const { user } = await renderApp();
+    const archive = await openArchive(user);
+    expect(within(archive).getByText("Nothing archived yet")).toBeVisible();
+    expect(within(archive).queryAllByRole("listitem")).toHaveLength(0);
+  });
+
+  it("lists archived Tasks newest-archived first, each with the list it came from", async () => {
+    vi.useFakeTimers({ toFake: ["Date"], shouldAdvanceTime: true });
+    vi.setSystemTime(new Date("2026-03-01T09:00:00"));
+    const { user } = await renderApp();
+    await addTask(user, "Buy milk");
+    await addTask(user, "Fix the leak", { urgent: "Yes", important: "Yes" });
+    await within(quadrant("Do")).findByText("Fix the leak");
+
+    await user.click(completeToggle("Buy milk"));
+    await user.click(screen.getByRole("button", { name: "Clear completed" }));
+    await waitFor(() => expect(inboxTaskTitles()).toEqual([]));
+    vi.setSystemTime(new Date("2026-03-02T09:00:00"));
+    await user.click(completeToggle("Fix the leak"));
+    await user.click(screen.getByRole("button", { name: "Clear completed" }));
+    await waitFor(() => expect(taskTitles(quadrant("Do"))).toEqual([]));
+
+    const archive = await openArchive(user);
+    expect(within(archive).queryByText("Nothing archived yet")).not.toBeInTheDocument();
+    expectArchived(archive, [
+      ["Fix the leak", "Do"],
+      ["Buy milk", "Inbox"],
+    ]);
+  });
+});
+
+describe("Restore and permanent delete", () => {
+  async function archiveEliminate(user: UserEvent) {
+    await user.click(within(quadrant("Eliminate")).getByRole("button", { name: "Archive all" }));
+    const confirm = await screen.findByRole("alertdialog", { name: "Archive all?" });
+    await user.click(within(confirm).getByRole("button", { name: "Archive all" }));
+    await waitFor(() => expect(taskTitles(quadrant("Eliminate"))).toEqual([]));
+  }
+
+  it("restores a Task to the top of the list it was archived from, and keeps it there after a reload", async () => {
+    const first = await renderApp();
+    await addTask(first.user, "Drop the gym", { urgent: "No", important: "No" });
+    await archiveEliminate(first.user);
+    await addTask(first.user, "Sort old photos", { urgent: "No", important: "No" });
+    await addTask(first.user, "Cancel magazines", { urgent: "No", important: "No" });
+    await within(quadrant("Eliminate")).findByText("Cancel magazines");
+
+    const archive = await openArchive(first.user);
+    await first.user.click(within(archive).getByRole("button", { name: "Restore “Drop the gym”" }));
+    await waitFor(() => expect(within(archive).queryAllByRole("listitem")).toHaveLength(0));
+    expect(within(archive).getByText("Nothing archived yet")).toBeVisible();
+    await first.user.keyboard("{Escape}");
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+
+    expect(taskTitles(quadrant("Eliminate"))).toEqual([
+      "Drop the gym",
+      "Cancel magazines",
+      "Sort old photos",
+    ]);
+    first.unmount();
+
+    await renderApp();
+    await within(quadrant("Eliminate")).findByText("Drop the gym");
+    expect(taskTitles(quadrant("Eliminate"))).toEqual([
+      "Drop the gym",
+      "Cancel magazines",
+      "Sort old photos",
+    ]);
+  });
+
+  it("deletes an archived Task for good after confirming", async () => {
+    const first = await renderApp();
+    await addTask(first.user, "Drop the gym", { urgent: "No", important: "No" });
+    await addTask(first.user, "Sort old photos", { urgent: "No", important: "No" });
+    await within(quadrant("Eliminate")).findByText("Sort old photos");
+    await archiveEliminate(first.user);
+
+    let archive = await openArchive(first.user);
+    const deleteButton = () =>
+      within(archive).getByRole("button", { name: "Delete “Drop the gym” permanently" });
+    await first.user.click(deleteButton());
+    let confirm = await screen.findByRole("alertdialog", { name: "Delete task?" });
+    expect(confirm).toHaveTextContent("“Drop the gym” will be deleted permanently.");
+    await first.user.click(within(confirm).getByRole("button", { name: "Cancel" }));
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument());
+    expect(within(archive).getAllByRole("listitem")).toHaveLength(2);
+
+    await first.user.click(deleteButton());
+    confirm = await screen.findByRole("alertdialog", { name: "Delete task?" });
+    await first.user.click(within(confirm).getByRole("button", { name: "Delete" }));
+    await waitFor(() => expect(within(archive).getAllByRole("listitem")).toHaveLength(1));
+    expect(within(archive).getByRole("listitem")).toHaveAccessibleName("Sort old photos");
+    first.unmount();
+
+    const second = await renderApp();
+    expect(taskTitles(quadrant("Eliminate"))).toEqual([]);
+    archive = await openArchive(second.user);
+    expect(within(archive).getAllByRole("listitem")).toHaveLength(1);
+    expect(within(archive).getByRole("listitem")).toHaveAccessibleName("Sort old photos");
+  });
+});
+
 describe("Classification", () => {
   it.each<[AnswerLabel, AnswerLabel, string]>([
     ["Yes", "Yes", "Do"],

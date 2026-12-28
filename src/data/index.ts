@@ -9,5 +9,11 @@ export {
 export { isOverdue } from "./overdue";
 export { usePreferenceActions, usePreferences } from "./preferences";
 export { DataProvider } from "./provider";
-export { type TaskDetails, useTaskActions, useTasks } from "./tasks";
+export {
+  type TaskDetails,
+  useArchivedTasks,
+  useCompletedCount,
+  useTaskActions,
+  useTasks,
+} from "./tasks";
 export type { Locale, Location, Preferences, Quadrant, Task, Theme } from "./types";
