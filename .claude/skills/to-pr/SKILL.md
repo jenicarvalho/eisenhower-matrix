@@ -14,6 +14,8 @@ Never merge the PR. Merging is always the user's call.
 
 The working tree must be clean: `git status --porcelain` may only list untracked (`??`) files. If it lists anything else, stop and ask the user what to do with the changes. Don't stash or discard them yourself.
 
+If `node_modules` is missing, as it is in a fresh worktree, run `pnpm install --frozen-lockfile` before going on.
+
 ## 2. Read the issue
 
 - `gh issue view <id> --json number,title,body,labels,state`. Stop if it's closed.
@@ -28,7 +30,7 @@ The working tree must be clean: `git status --porcelain` may only list untracked
 - `main` by default.
 - The branch of an open, unmerged PR when the user names one (in the argument or in step 2), or when the work can't build without it (for example, the code it extends exists only in that PR). Then this is a **stacked PR**. If you inferred the stack rather than being told, say so to the user before branching.
 
-Update it: `git fetch origin`, `git switch <base>`, `git pull --ff-only`.
+Update it with `git fetch origin`. Don't switch to the base locally: this repo is worked from several git worktrees at once, and git won't check out a branch that another worktree already holds. Step 4 branches straight from `origin/<base>`, so the remote base is the only base that matters. Before branching, make sure `origin/<base>` exists, which means the parent PR's branch has been pushed if this is a stacked PR.
 
 ## 4. Name things
 
@@ -42,7 +44,7 @@ Use these names for the branch, the commits and the PR title:
 
 If the branch already exists locally or on `origin`, stop and ask.
 
-`git switch -c <branch>` from the base.
+`git switch --no-track -c <branch> origin/<base>`. This works the same in the main checkout and in a worktree. `--no-track` keeps the branch from tracking the base; step 6's `git push -u` points it at its own remote branch.
 
 ## 5. Implement
 
