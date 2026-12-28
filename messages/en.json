@@ -31,6 +31,8 @@
   "answer_yes": "Yes",
   "answer_no": "No",
   "answer_skip": "Skip",
+  "preview_goes_to": "Goes to {quadrant}",
+  "preview_stays_in_inbox": "Stays in the Inbox. Answer both to classify.",
   "task_count": [
     {
       "declarations": ["input count", "local countPlural = count: plural"],
