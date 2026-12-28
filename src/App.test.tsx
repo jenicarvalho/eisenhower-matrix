@@ -394,19 +394,29 @@ describe("Edit dialog", () => {
     expect(await taskCard("Water the plants")).not.toHaveAccessibleDescription(/Due/);
   });
 
-  it("hands focus back to the Task card when closed with Esc, Cancel or Save", async () => {
+  it("hands focus back to the Task card however it was opened and closed", async () => {
     const { user } = await renderApp();
     await addTask(user, "Water the plants");
     await addTask(user, "Call the bank");
     const card = await taskCard("Water the plants");
 
-    for (const close of ["[Escape]", "Cancel", "Save"]) {
-      card.focus();
-      await user.keyboard("{Enter}");
+    const ways: { open: "Enter" | "click"; close: { key: string } | { button: string } }[] = [
+      { open: "Enter", close: { key: "[Escape]" } },
+      { open: "Enter", close: { button: "Cancel" } },
+      { open: "Enter", close: { button: "Save" } },
+      { open: "click", close: { key: "[Escape]" } },
+    ];
+    for (const { open, close } of ways) {
+      if (open === "click") {
+        await user.click(card);
+      } else {
+        card.focus();
+        await user.keyboard("{Enter}");
+      }
       const dialog = await screen.findByRole("dialog", { name: "Edit task" });
       await waitForOpeningFocus(within(dialog).getByRole("textbox", { name: "Title" }));
-      if (close.startsWith("[")) await user.keyboard(close);
-      else await user.click(within(dialog).getByRole("button", { name: close }));
+      if ("key" in close) await user.keyboard(close.key);
+      else await user.click(within(dialog).getByRole("button", { name: close.button }));
 
       await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
       await waitFor(() => expect(card).toHaveFocus());

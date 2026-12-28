@@ -1,3 +1,4 @@
+import type { RefObject } from "react";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -32,7 +33,7 @@ export function ConfirmDialog({
   /** Styles the confirm button red, for actions that can't be undone. */
   destructive?: boolean;
   onConfirm: () => void;
-  returnFocusTo?: () => HTMLElement | null;
+  returnFocusTo?: RefObject<HTMLElement | null>;
 }) {
   const returnFocus = useReturnFocus({ opener: returnFocusTo });
   return (

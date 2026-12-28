@@ -225,7 +225,7 @@ function TaskMenu({ task }: { task: Task }) {
         destructive
         onConfirm={() => deleteTask(task.id)}
         // The menu item that opened it is gone by then; the "…" button stays.
-        returnFocusTo={() => triggerRef.current}
+        returnFocusTo={triggerRef}
       />
     </>
   );
