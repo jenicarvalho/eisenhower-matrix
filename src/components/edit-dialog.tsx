@@ -5,14 +5,19 @@ import { Dialog, DialogClose, DialogContent, DialogTitle } from "@/components/ui
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { useEntryCheck } from "@/components/use-entry-check";
+import { useReturnFocus } from "@/components/use-return-focus";
 import { type Task, useTaskActions } from "@/data";
 import { m } from "@/paraglide/messages.js";
 
-/** The dialog a click on a Task card opens. It is open while `task` is non-null. */
+/**
+ * The dialog a click on a Task card opens. It is open while `task` is non-null. Closing it
+ * hands focus back to the card.
+ */
 export function EditDialog({ task, onClose }: { task: Task | null; onClose: () => void }) {
+  const returnFocus = useReturnFocus({ taskId: task?.id });
   return (
     <Dialog open={task !== null} onOpenChange={(open) => open || onClose()}>
-      <DialogContent aria-describedby={undefined}>
+      <DialogContent aria-describedby={undefined} {...returnFocus}>
         <DialogTitle>{m.edit_title()}</DialogTitle>
         {/* Keyed by Task, so reopening starts from its stored values. */}
         {task && <EditForm key={task.id} task={task} onSaved={onClose} />}

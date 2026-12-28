@@ -393,6 +393,35 @@ describe("Edit dialog", () => {
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
     expect(await taskCard("Water the plants")).not.toHaveAccessibleDescription(/Due/);
   });
+
+  it("hands focus back to the Task card however it was opened and closed", async () => {
+    const { user } = await renderApp();
+    await addTask(user, "Water the plants");
+    await addTask(user, "Call the bank");
+    const card = await taskCard("Water the plants");
+
+    const ways: { open: "Enter" | "click"; close: { key: string } | { button: string } }[] = [
+      { open: "Enter", close: { key: "[Escape]" } },
+      { open: "Enter", close: { button: "Cancel" } },
+      { open: "Enter", close: { button: "Save" } },
+      { open: "click", close: { key: "[Escape]" } },
+    ];
+    for (const { open, close } of ways) {
+      if (open === "click") {
+        await user.click(card);
+      } else {
+        card.focus();
+        await user.keyboard("{Enter}");
+      }
+      const dialog = await screen.findByRole("dialog", { name: "Edit task" });
+      await waitForOpeningFocus(within(dialog).getByRole("textbox", { name: "Title" }));
+      if ("key" in close) await user.keyboard(close.key);
+      else await user.click(within(dialog).getByRole("button", { name: close.button }));
+
+      await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+      await waitFor(() => expect(card).toHaveFocus());
+    }
+  });
 });
 
 describe("Edit dialog and Quadrant rules", () => {
@@ -470,6 +499,53 @@ describe("Delete", () => {
     await renderApp();
     await within(inbox()).findByText("Keep me");
     expect(inboxTaskTitles()).toEqual(["Keep me"]);
+  });
+
+  it("hands focus back to the card menu on Cancel, and to the next card once deleted", async () => {
+    const { user } = await renderApp();
+    await addTask(user, "Water the plants");
+    await addTask(user, "Old idea");
+    await addTask(user, "Call the bank");
+    await within(inbox()).findByText("Call the bank");
+
+    let confirm = await deleteFromMenu(user, "Old idea");
+    await user.click(within(confirm).getByRole("button", { name: "Cancel" }));
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument());
+    await waitFor(() =>
+      expect(screen.getByRole("button", { name: "More actions for Old idea" })).toHaveFocus(),
+    );
+
+    confirm = await deleteFromMenu(user, "Old idea");
+    await user.click(within(confirm).getByRole("button", { name: "Delete" }));
+    await waitFor(() => expect(inboxTaskTitles()).toEqual(["Call the bank", "Water the plants"]));
+    await waitFor(() =>
+      expect(screen.getByRole("button", { name: "Water the plants" })).toHaveFocus(),
+    );
+  });
+
+  it("hands focus to the card above once the last card of a list is deleted", async () => {
+    const { user } = await renderApp();
+    await addTask(user, "Old idea");
+    await addTask(user, "Call the bank");
+    await within(inbox()).findByText("Call the bank");
+
+    const confirm = await deleteFromMenu(user, "Old idea");
+    await user.click(within(confirm).getByRole("button", { name: "Delete" }));
+    await waitFor(() => expect(inboxTaskTitles()).toEqual(["Call the bank"]));
+    await waitFor(() =>
+      expect(screen.getByRole("button", { name: "Call the bank" })).toHaveFocus(),
+    );
+  });
+
+  it("hands focus to the quick-add once the only Task is deleted", async () => {
+    const { user } = await renderApp();
+    await addTask(user, "Old idea");
+    await within(inbox()).findByText("Old idea");
+
+    const confirm = await deleteFromMenu(user, "Old idea");
+    await user.click(within(confirm).getByRole("button", { name: "Delete" }));
+    await waitFor(() => expect(inboxTaskTitles()).toEqual([]));
+    await waitFor(() => expect(screen.getByRole("textbox", { name: "Add a task" })).toHaveFocus());
   });
 });
 
@@ -1311,6 +1387,32 @@ describe("Quadrant entry rules when dropping", () => {
     expect(taskTitles(quadrant("Schedule"))).toEqual(["Plan the offsite"]);
     expect(await taskCard("Plan the offsite")).toHaveAccessibleDescription(/Due Mar 15/);
     expect(inboxTaskTitles()).toEqual([]);
+  });
+
+  it("hands focus back to the moved Task's card on Cancel and on Move", async () => {
+    const { user } = await renderApp();
+    await addTask(user, "Plan the offsite");
+    await within(inbox()).findByText("Plan the offsite");
+
+    await dragWithKeyboard(user, "Plan the offsite", "[ArrowRight][ArrowRight]");
+    let prompt = await screen.findByRole("dialog", { name: "When is it due?" });
+    await user.click(within(prompt).getByRole("button", { name: "Cancel" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    await waitFor(() =>
+      expect(within(inbox()).getByRole("button", { name: "Plan the offsite" })).toHaveFocus(),
+    );
+
+    await dragWithKeyboard(user, "Plan the offsite", "[ArrowRight][ArrowRight]");
+    prompt = await screen.findByRole("dialog", { name: "When is it due?" });
+    await waitForOpeningFocus(within(prompt).getByLabelText("Due date"));
+    await user.type(within(prompt).getByLabelText("Due date"), "2027-03-15");
+    await user.click(within(prompt).getByRole("button", { name: "Move" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    await waitFor(() =>
+      expect(
+        within(quadrant("Schedule")).getByRole("button", { name: "Plan the offsite" }),
+      ).toHaveFocus(),
+    );
   });
 
   it("moves a Task that has a due date into Schedule without asking", async () => {

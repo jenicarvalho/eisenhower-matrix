@@ -102,6 +102,7 @@ function SortableTask({ task }: { task: Task }) {
   return (
     <li
       ref={setNodeRef}
+      data-task-id={task.id}
       style={{
         transform: transform ? `translate3d(${transform.x}px, ${transform.y}px, 0)` : undefined,
         transition,
@@ -120,6 +121,7 @@ function SortableTask({ task }: { task: Task }) {
         // dnd-kit sets these too; spelled out so they are visible here.
         role="button"
         tabIndex={0}
+        data-task-card
         onKeyDown={handleKeyDown}
         // Capture, so dnd-kit's own pointer listener still runs.
         onPointerDownCapture={() => {
@@ -195,11 +197,13 @@ function CompleteToggle({ task }: { task: Task }) {
 function TaskMenu({ task }: { task: Task }) {
   const { deleteTask } = useTaskActions();
   const [confirming, setConfirming] = useState(false);
+  const triggerRef = useRef<HTMLButtonElement>(null);
 
   return (
     <>
       <DropdownMenu>
         <DropdownMenuTrigger
+          ref={triggerRef}
           aria-label={m.task_actions({ title: task.title })}
           className="absolute top-1.5 right-1.5 grid size-7 place-items-center rounded-full text-muted-foreground opacity-0 outline-none transition-opacity hover:bg-muted focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-primary group-hover:opacity-100 data-[state=open]:opacity-100 [@media(hover:none)]:opacity-100"
         >
@@ -220,6 +224,8 @@ function TaskMenu({ task }: { task: Task }) {
         confirmLabel={m.delete()}
         destructive
         onConfirm={() => deleteTask(task.id)}
+        // The menu item that opened it is gone by then; the "…" button stays.
+        returnFocusTo={triggerRef}
       />
     </>
   );
