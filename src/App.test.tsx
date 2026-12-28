@@ -1108,6 +1108,26 @@ describe("Language", () => {
     expect(screen.getByRole("heading", { level: 1, name: "Eisenhower Matrix" })).toBeVisible();
   });
 
+  it("announces drags in the stored language, not the browser's", async () => {
+    vi.spyOn(navigator, "language", "get").mockReturnValue("pt-BR");
+    const first = await renderApp();
+    await first.user.selectOptions(languageSelect("Idioma"), "English");
+    first.unmount();
+
+    const { user } = await renderApp();
+    await addTask(user, "Water the plants");
+    const card = await taskCard("Water the plants");
+    card.focus();
+    await user.keyboard("[Space]");
+    expect(screen.getByRole("status")).toHaveTextContent(
+      "Picked up Water the plants, position 1 of 1 in Inbox.",
+    );
+    await user.keyboard("[Escape]");
+    expect(screen.getByRole("status")).toHaveTextContent(
+      "Moving Water the plants was cancelled. It is back in Inbox.",
+    );
+  });
+
   it("announces drags in Portuguese", async () => {
     vi.spyOn(navigator, "language", "get").mockReturnValue("pt-BR");
     const { user } = await renderApp();
@@ -1121,11 +1141,11 @@ describe("Language", () => {
     card.focus();
     await user.keyboard("[Space]");
     expect(screen.getByRole("status")).toHaveTextContent(
-      "Regar foi pega, posição 1 de 1 em Caixa de entrada.",
+      "Você pegou Regar, posição 1 de 1 na lista Caixa de entrada.",
     );
     await user.keyboard("[Escape]");
     expect(screen.getByRole("status")).toHaveTextContent(
-      "A movimentação de Regar foi cancelada. Ela voltou para Caixa de entrada.",
+      "Movimentação de Regar cancelada. A tarefa voltou para a lista Caixa de entrada.",
     );
   });
 });

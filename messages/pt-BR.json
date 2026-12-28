@@ -43,10 +43,10 @@
   "optional": "Opcional",
   "drag_role_description": "tarefa arrastável",
   "drag_instructions": "Para pegar uma tarefa, pressione Espaço. Enquanto arrasta, pressione Para cima ou Para baixo para movê-la uma posição, ou Esquerda ou Direita para passar para outra lista. Pressione Espaço ou Enter para soltá-la, ou Esc para cancelar.",
-  "drag_picked_up": "{title} foi pega, posição {position} de {count} em {list}.",
-  "drag_moved": "{title} foi para a posição {position} de {count} em {list}.",
-  "drag_dropped": "{title} foi solta na posição {position} de {count} em {list}.",
-  "drag_cancelled": "A movimentação de {title} foi cancelada. Ela voltou para {list}.",
+  "drag_picked_up": "Você pegou {title}, posição {position} de {count} na lista {list}.",
+  "drag_moved": "{title} agora está na posição {position} de {count} na lista {list}.",
+  "drag_dropped": "Você soltou {title} na posição {position} de {count} na lista {list}.",
+  "drag_cancelled": "Movimentação de {title} cancelada. A tarefa voltou para a lista {list}.",
   "task_due_on": "Vence em {date}",
   "task_overdue_since": "Atrasada desde {date}",
   "edit_title": "Editar tarefa",
@@ -69,7 +69,7 @@
   "archive_description": "Tarefas arquivadas ficam ocultas da Caixa de entrada e da Matriz.",
   "archive_empty_title": "Nada arquivado ainda",
   "archive_empty_body": "As tarefas concluídas e eliminadas que você arquivar aparecem aqui.",
-  "archive_origin": "De {list}",
+  "archive_origin": "Da lista {list}",
   "archive_all": "Arquivar tudo",
   "archive_all_confirm_title": "Arquivar tudo?",
   "archive_all_confirm_body": [
@@ -77,8 +77,8 @@
       "declarations": ["input count", "input list", "local countPlural = count: plural"],
       "selectors": ["countPlural"],
       "match": {
-        "countPlural=one": "{count} tarefa em {list} vai para o Arquivo.",
-        "countPlural=other": "{count} tarefas em {list} vão para o Arquivo."
+        "countPlural=one": "{count} tarefa da lista {list} vai para o Arquivo.",
+        "countPlural=other": "{count} tarefas da lista {list} vão para o Arquivo."
       }
     }
   ],
