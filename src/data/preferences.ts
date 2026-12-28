@@ -8,12 +8,18 @@ import { type Locale, PREFERENCES_ID, type Preferences, type Theme } from "./typ
  */
 const THEME_MIRROR_KEY = "eisenhower-matrix:theme";
 
-const DEFAULT_PREFERENCES: Preferences = { id: PREFERENCES_ID, theme: "system", locale: null };
+const DEFAULT_PREFERENCES: Preferences = {
+  id: PREFERENCES_ID,
+  theme: "system",
+  locale: null,
+  hasMovedTask: false,
+};
 
 export function usePreferences(): Preferences {
   const { preferences } = useStore();
   const { data } = useLiveQuery((q) => q.from({ prefs: preferences }));
-  return data.find((prefs) => prefs.id === PREFERENCES_ID) ?? DEFAULT_PREFERENCES;
+  // Records stored before a field existed lack it, so the defaults fill the gaps.
+  return { ...DEFAULT_PREFERENCES, ...data.find((prefs) => prefs.id === PREFERENCES_ID) };
 }
 
 export function usePreferenceActions() {
@@ -39,5 +45,10 @@ export function usePreferenceActions() {
     save({ locale });
   }
 
-  return { setTheme, setLocale };
+  /** Remembers that a Task has been moved, so the first-move hint goes away for good. */
+  function markTaskMoved() {
+    if (!preferences.get(PREFERENCES_ID)?.hasMovedTask) save({ hasMovedTask: true });
+  }
+
+  return { setTheme, setLocale, markTaskMoved };
 }

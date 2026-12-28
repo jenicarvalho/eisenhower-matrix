@@ -21,6 +21,8 @@ export type Preferences = {
   id: typeof PREFERENCES_ID;
   theme: Theme;
   locale: Locale | null;
+  /** Whether the user has ever moved a Task. Until then, the Inbox hints how. */
+  hasMovedTask: boolean;
 };
 
 export const PREFERENCES_ID = "preferences";
