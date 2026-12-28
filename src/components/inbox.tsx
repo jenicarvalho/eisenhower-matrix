@@ -1,18 +1,19 @@
+import { useDroppable } from "@dnd-kit/core";
 import { type FormEvent, useId, useRef, useState } from "react";
 import { CreationDialog } from "@/components/creation-dialog";
 import { TaskCount } from "@/components/task-count";
 import { TaskList } from "@/components/task-list";
 import { Input } from "@/components/ui/input";
-import { useTasks } from "@/data";
+import type { Task } from "@/data";
 import { m } from "@/paraglide/messages.js";
 
-export function Inbox() {
-  const tasks = useTasks("inbox");
+export function Inbox({ tasks }: { tasks: Task[] }) {
   const [title, setTitle] = useState("");
   /** The title handed to the creation dialog; null while it is closed. */
   const [draftTitle, setDraftTitle] = useState<string | null>(null);
   const fieldRef = useRef<HTMLInputElement>(null);
   const headingId = useId();
+  const { setNodeRef } = useDroppable({ id: "inbox" });
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -21,6 +22,7 @@ export function Inbox() {
 
   return (
     <section
+      ref={setNodeRef}
       aria-labelledby={headingId}
       className="flex flex-col gap-4 rounded-card bg-card p-5 text-card-foreground shadow-card"
     >
@@ -42,7 +44,7 @@ export function Inbox() {
           className="h-11 rounded-xl border-transparent bg-background px-3.5 text-[15px] shadow-none md:text-[15px] dark:bg-background"
         />
       </form>
-      <TaskList tasks={tasks} />
+      <TaskList location="inbox" tasks={tasks} />
       <CreationDialog
         draftTitle={draftTitle}
         onCreated={() => {

@@ -38,5 +38,11 @@
   ],
   "field_description": "Description",
   "field_due_date": "Due date",
-  "optional": "Optional"
+  "optional": "Optional",
+  "drag_role_description": "draggable task",
+  "drag_instructions": "To pick up a task, press Space. While dragging, press Up or Down to move it one place, or Left or Right to jump to another list. Press Space or Enter to drop it, or Escape to cancel.",
+  "drag_picked_up": "Picked up {title}, position {position} of {count} in {list}.",
+  "drag_moved": "{title} moved to position {position} of {count} in {list}.",
+  "drag_dropped": "{title} dropped at position {position} of {count} in {list}.",
+  "drag_cancelled": "Moving {title} was cancelled. It is back in {list}."
 }
