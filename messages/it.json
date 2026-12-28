@@ -76,7 +76,7 @@
   "prompt_delegate_body": "Le attività in Delega mostrano a chi sono state affidate.",
   "move": "Sposta",
   "task_complete": "Completa “{title}”",
-  "clear_completed": "Cancella completate",
+  "clear_completed": "Rimuovi completate",
   "archive_title": "Archivio",
   "archive_description": "Le attività archiviate sono nascoste dall'elenco In arrivo e dalla Matrice.",
   "archive_empty_title": "Ancora niente in archivio",

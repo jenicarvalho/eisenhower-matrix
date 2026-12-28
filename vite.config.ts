@@ -48,7 +48,7 @@ export default defineConfig({
       },
       workbox: {
         globPatterns: ["**/*.{js,css,html,svg,png,woff2}"],
-        // The UI is in English and Portuguese, so only the Latin font subsets are precached.
+        // Every locale (English, Portuguese, Italian) uses Latin script, so only the Latin font subsets are precached.
         globIgnores: ["**/inter-{cyrillic,cyrillic-ext,greek,greek-ext,vietnamese}-*.woff2"],
       },
     }),

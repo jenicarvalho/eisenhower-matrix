@@ -1642,7 +1642,7 @@ describe("Language", () => {
     const card = screen.getByRole("button", { name: "Renew passport" });
     expect(within(card).getByText("15 mar")).toBeVisible();
     expect(card).toHaveAccessibleDescription(/Scade il 15 mar/);
-    expect(screen.getByRole("button", { name: "Cancella completate" })).toBeVisible();
+    expect(screen.getByRole("button", { name: "Rimuovi completate" })).toBeVisible();
     expect(html).toHaveAttribute("lang", "it");
     expect(document.title).toBe("Matrice di Eisenhower");
     expect(languageSelect("Lingua")).toHaveFocus();
@@ -1750,6 +1750,7 @@ describe("Language", () => {
       "Movimentação de Regar cancelada. A tarefa voltou para a lista Caixa de entrada.",
     );
   });
+
   it("announces drags in Italian", async () => {
     vi.spyOn(navigator, "language", "get").mockReturnValue("it-IT");
     const { user } = await renderApp();

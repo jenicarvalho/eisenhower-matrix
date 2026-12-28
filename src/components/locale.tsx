@@ -54,7 +54,7 @@ const LANGUAGE_OPTIONS: { value: Locale; name: string; abbreviation: string }[] 
 /** Set when the user switches, so the remounted selector takes focus back. */
 let refocusLanguageSelect = false;
 
-/** The header's language selector: a native select under a compact "EN" / "PT" / "IT" face. */
+/** The header's language selector: a native select under a compact abbreviation of the active language. */
 export function LanguageSelect() {
   const active = useActiveLocale();
   const { setLocale } = usePreferenceActions();
