@@ -1,0 +1,5 @@
+# Supply chain quarantine: never resolve a version published less than 3 days
+# (4320 minutes) ago. Malicious releases are usually pulled within hours.
+# renovate.json keeps the same window for update PRs. Lock file maintenance
+# skips Renovate's check (it has no release timestamp) and relies on this one.
+minimumReleaseAge: 4320
