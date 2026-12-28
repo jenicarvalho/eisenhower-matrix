@@ -114,5 +114,7 @@
   "key_up": "Up",
   "key_down": "Down",
   "key_left": "Left",
-  "key_right": "Right"
+  "key_right": "Right",
+  "storage_notice": "Saved only in this browser · Works offline.",
+  "install_app": "Install app"
 }

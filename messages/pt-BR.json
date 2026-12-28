@@ -115,5 +115,7 @@
   "key_up": "Para cima",
   "key_down": "Para baixo",
   "key_left": "Esquerda",
-  "key_right": "Direita"
+  "key_right": "Direita",
+  "storage_notice": "Salvo apenas neste navegador · Funciona offline.",
+  "install_app": "Instalar app"
 }

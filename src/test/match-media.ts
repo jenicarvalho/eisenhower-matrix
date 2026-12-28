@@ -1,20 +1,26 @@
-// jsdom has no matchMedia. This stands in for the OS color-scheme setting,
-// a system boundary, and lets a test flip it while the app is running.
+// jsdom has no matchMedia. This stands in for the OS color-scheme setting and the
+// display mode (browser tab or installed app), system boundaries, and lets a test
+// flip the color scheme while the app is running.
 type Listener = (event: MediaQueryListEvent) => void;
 
 let dark = false;
+let standalone = false;
 const listeners = new Set<Listener>();
 
 const DARK_QUERY = "(prefers-color-scheme: dark)";
+const STANDALONE_QUERY = "(display-mode: standalone)";
 
-export function installMatchMedia(options: { dark: boolean }) {
+export function installMatchMedia(options: { dark: boolean; standalone?: boolean }) {
   dark = options.dark;
+  standalone = options.standalone ?? false;
   listeners.clear();
   window.matchMedia = (query: string) => {
     const mql = {
       media: query,
       get matches() {
-        return query === DARK_QUERY ? dark : false;
+        if (query === DARK_QUERY) return dark;
+        if (query === STANDALONE_QUERY) return standalone;
+        return false;
       },
       onchange: null,
       addEventListener: (_type: string, listener: Listener) => {
