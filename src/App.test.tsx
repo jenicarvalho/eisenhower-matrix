@@ -126,6 +126,82 @@ describe("Inbox quick-add", () => {
   });
 });
 
+describe("First-run hints", () => {
+  const FIRST_MOVE_HINT = "Drag a task into a Quadrant. On touch, press and hold.";
+
+  /** The ↵ key cap in the quick-add field, if it is shown. */
+  function enterCue() {
+    return within(inbox()).queryByText("↵");
+  }
+
+  it("shows a ↵ cue in the quick-add field only while it has text, hidden from screen readers", async () => {
+    const { user } = await renderApp();
+    const field = screen.getByRole("textbox", { name: "Add a task" });
+    expect(enterCue()).not.toBeInTheDocument();
+
+    await user.type(field, "   ");
+    expect(enterCue()).not.toBeInTheDocument();
+
+    await user.type(field, "Write report");
+    expect(enterCue()).toBeVisible();
+    expect(enterCue()?.closest("[aria-hidden='true']")).not.toBeNull();
+    // The field keeps its own name: the cue adds nothing for screen readers.
+    expect(screen.getByRole("textbox", { name: "Add a task" })).toBe(field);
+
+    await user.clear(field);
+    expect(enterCue()).not.toBeInTheDocument();
+  });
+
+  it("hints how to move Tasks while the Inbox has some and none has been moved yet", async () => {
+    const { user } = await renderApp();
+    expect(screen.queryByText(FIRST_MOVE_HINT)).not.toBeInTheDocument();
+
+    await addTask(user, "Write report");
+    expect(within(inbox()).getByText(FIRST_MOVE_HINT)).toBeVisible();
+
+    // A cancelled move isn't a move.
+    screen.getByRole("button", { name: "Write report" }).focus();
+    await user.keyboard("[Space][ArrowRight][Escape]");
+    expect(within(inbox()).getByText(FIRST_MOVE_HINT)).toBeVisible();
+  });
+
+  it("drops the hint for good after the first move, keeping the theme", async () => {
+    const first = await renderApp();
+    await first.user.click(screen.getByRole("radio", { name: "Dark" }));
+    await addTask(first.user, "Write report");
+    await addTask(first.user, "Call the bank");
+
+    await dragWithKeyboard(first.user, "Call the bank", "[ArrowRight]");
+    await within(quadrant("Do")).findByText("Call the bank");
+    expect(screen.queryByText(FIRST_MOVE_HINT)).not.toBeInTheDocument();
+    first.unmount();
+
+    // Remembering the move keeps the theme chosen before it.
+    const second = await renderApp();
+    expect(await within(inbox()).findByText("Write report")).toBeVisible();
+    expect(screen.queryByText(FIRST_MOVE_HINT)).not.toBeInTheDocument();
+    expect(screen.getByRole("radio", { name: "Dark" })).toBeChecked();
+
+    // And a later theme change keeps the move remembered.
+    await second.user.click(screen.getByRole("radio", { name: "Light" }));
+    second.unmount();
+    await renderApp();
+    expect(await within(inbox()).findByText("Write report")).toBeVisible();
+    expect(screen.queryByText(FIRST_MOVE_HINT)).not.toBeInTheDocument();
+  });
+
+  it("drops the hint once a move confirmed through an entry prompt lands", async () => {
+    const { user } = await renderApp();
+    await addTask(user, "Book flights");
+
+    await dragWithKeyboard(user, "Book flights", "[ArrowRight][ArrowDown]");
+    await answerDelegatePrompt(user, "Ann");
+    await within(quadrant("Delegate")).findByText("Book flights");
+    await addTask(user, "Call the bank");
+    expect(screen.queryByText(FIRST_MOVE_HINT)).not.toBeInTheDocument();
+  });
+});
+
 describe("Creation dialog", () => {
   it.each([
     [

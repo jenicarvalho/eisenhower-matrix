@@ -1,6 +1,7 @@
 import { and, eq, isNull, not, useLiveQuery } from "@tanstack/react-db";
 import { generateKeyBetween } from "fractional-indexing";
 import type { EntryDetails } from "./entry-rules";
+import { usePreferenceActions } from "./preferences";
 import { useStore } from "./provider";
 import type { Location, Quadrant, Task } from "./types";
 
@@ -59,6 +60,7 @@ export type TaskDetails = Partial<Pick<Task, "title" | "description" | "dueDate"
 
 export function useTaskActions() {
   const { tasks } = useStore();
+  const { markTaskMoved } = usePreferenceActions();
 
   /** Creates a Task at the top of its Location. Blank titles are ignored. */
   function createTask(draft: NewTask): Task | null {
@@ -113,6 +115,8 @@ export function useTaskActions() {
       order: generateKeyBetween(above?.order ?? null, below?.order ?? null),
     };
     tasks.update(id, (draft) => Object.assign(draft, next));
+    // The user knows how to move Tasks now, so the Inbox stops hinting how.
+    markTaskMoved();
   }
 
   /** Changes a Task's details. A blank title is ignored and keeps the old one. */
