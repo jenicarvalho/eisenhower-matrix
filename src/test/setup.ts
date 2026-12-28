@@ -2,6 +2,7 @@ import "@testing-library/jest-dom/vitest";
 import { cleanup } from "@testing-library/react";
 import { IDBFactory } from "fake-indexeddb";
 import { afterEach, beforeEach } from "vitest";
+import { installLayout } from "./layout";
 import { installMatchMedia } from "./match-media";
 
 beforeEach(() => {
@@ -10,6 +11,7 @@ beforeEach(() => {
   localStorage.clear();
   document.documentElement.className = "";
   installMatchMedia({ dark: false });
+  installLayout("desktop");
 });
 
 afterEach(() => {
