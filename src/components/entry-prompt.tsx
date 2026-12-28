@@ -9,6 +9,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { useEntryCheck } from "@/components/use-entry-check";
+import { useReturnFocus } from "@/components/use-return-focus";
 import type { EntryDetails, EntryRequirement, Task } from "@/data";
 import { m } from "@/paraglide/messages.js";
 
@@ -38,9 +39,11 @@ export function EntryPrompt({
   onCancel: () => void;
 }) {
   const prompt = need && PROMPTS[need];
+  // Back to the Task's card, wherever the move left it.
+  const returnFocus = useReturnFocus({ taskId: task?.id });
   return (
     <Dialog open={prompt !== null} onOpenChange={(open) => open || onCancel()}>
-      <DialogContent>
+      <DialogContent {...returnFocus}>
         {prompt && task && need && (
           <>
             <DialogTitle>{prompt.title()}</DialogTitle>

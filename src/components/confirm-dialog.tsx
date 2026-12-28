@@ -7,9 +7,13 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
+import { useReturnFocus } from "@/components/use-return-focus";
 import { m } from "@/paraglide/messages.js";
 
-/** Asks before an action that is hard to take back. Confirming runs `onConfirm`; either button closes it. */
+/**
+ * Asks before an action that is hard to take back. Confirming runs `onConfirm`; either button
+ * closes it. Closing hands focus back to what had it on opening, or to `returnFocusTo`.
+ */
 export function ConfirmDialog({
   open,
   onOpenChange,
@@ -18,6 +22,7 @@ export function ConfirmDialog({
   confirmLabel,
   destructive = false,
   onConfirm,
+  returnFocusTo,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -27,10 +32,12 @@ export function ConfirmDialog({
   /** Styles the confirm button red, for actions that can't be undone. */
   destructive?: boolean;
   onConfirm: () => void;
+  returnFocusTo?: () => HTMLElement | null;
 }) {
+  const returnFocus = useReturnFocus({ opener: returnFocusTo });
   return (
     <AlertDialog open={open} onOpenChange={onOpenChange}>
-      <AlertDialogContent>
+      <AlertDialogContent {...returnFocus}>
         <AlertDialogTitle>{title}</AlertDialogTitle>
         <AlertDialogDescription>{body}</AlertDialogDescription>
         <div className="flex justify-end gap-2">

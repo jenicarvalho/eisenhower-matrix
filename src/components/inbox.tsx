@@ -39,6 +39,7 @@ export function Inbox({ tasks }: { tasks: Task[] }) {
       <form onSubmit={handleSubmit} className="relative">
         <Input
           ref={fieldRef}
+          data-quick-add
           aria-label={m.quick_add_label()}
           placeholder={m.quick_add_placeholder()}
           autoComplete="off"
