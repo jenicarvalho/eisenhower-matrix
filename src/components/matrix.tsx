@@ -1,4 +1,5 @@
 import { useId } from "react";
+import { TaskCount } from "@/components/task-count";
 import { TaskList } from "@/components/task-list";
 import { type Quadrant as QuadrantLocation, useTasks } from "@/data";
 import { cn } from "@/lib/utils";
@@ -38,10 +39,13 @@ function Quadrant({
       aria-labelledby={headingId}
       className="flex min-h-56 flex-col gap-4 rounded-card bg-card p-5 text-card-foreground shadow-card"
     >
-      <h2 id={headingId} className="flex items-center gap-2 font-semibold text-[17px]">
-        <span aria-hidden className={cn("size-2.5 rounded-full", dotClassName)} />
-        {label()}
-      </h2>
+      <div className="flex items-center gap-2">
+        <h2 id={headingId} className="flex items-center gap-2 font-semibold text-[17px]">
+          <span aria-hidden className={cn("size-2.5 rounded-full", dotClassName)} />
+          {label()}
+        </h2>
+        <TaskCount count={tasks.length} />
+      </div>
       <TaskList tasks={tasks} emptyHint={m.quadrant_empty()} />
     </section>
   );

@@ -1,18 +1,22 @@
-import { type FormEvent, useId, useState } from "react";
+import { type FormEvent, useId, useRef, useState } from "react";
+import { CreationDialog } from "@/components/creation-dialog";
+import { TaskCount } from "@/components/task-count";
 import { TaskList } from "@/components/task-list";
 import { Input } from "@/components/ui/input";
-import { useTaskActions, useTasks } from "@/data";
+import { useTasks } from "@/data";
 import { m } from "@/paraglide/messages.js";
 
 export function Inbox() {
   const tasks = useTasks("inbox");
-  const { createTask } = useTaskActions();
   const [title, setTitle] = useState("");
+  /** The title handed to the creation dialog while it is open. */
+  const [creating, setCreating] = useState<string | null>(null);
+  const fieldRef = useRef<HTMLInputElement>(null);
   const headingId = useId();
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (createTask(title)) setTitle("");
+    if (title.trim()) setCreating(title.trim());
   }
 
   return (
@@ -20,11 +24,15 @@ export function Inbox() {
       aria-labelledby={headingId}
       className="flex flex-col gap-4 rounded-card bg-card p-5 text-card-foreground shadow-card"
     >
-      <h2 id={headingId} className="font-semibold text-xl tracking-tight">
-        {m.inbox_title()}
-      </h2>
+      <div className="flex items-baseline gap-2">
+        <h2 id={headingId} className="font-semibold text-xl tracking-tight">
+          {m.inbox_title()}
+        </h2>
+        <TaskCount count={tasks.length} />
+      </div>
       <form onSubmit={handleSubmit}>
         <Input
+          ref={fieldRef}
           aria-label={m.quick_add_label()}
           placeholder={m.quick_add_placeholder()}
           autoComplete="off"
@@ -35,6 +43,15 @@ export function Inbox() {
         />
       </form>
       <TaskList tasks={tasks} />
+      <CreationDialog
+        title={creating}
+        onCreated={() => {
+          setCreating(null);
+          setTitle("");
+        }}
+        onCancel={() => setCreating(null)}
+        returnFocusTo={fieldRef}
+      />
     </section>
   );
 }

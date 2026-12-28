@@ -16,5 +16,27 @@
   "theme_label": "Theme",
   "theme_light": "Light",
   "theme_dark": "Dark",
-  "theme_system": "System"
+  "theme_system": "System",
+  "creation_title": "New task",
+  "field_title": "Title",
+  "save": "Save",
+  "cancel": "Cancel",
+  "question_urgent": "Urgent?",
+  "question_important": "Important?",
+  "answer_yes": "Yes",
+  "answer_no": "No",
+  "answer_skip": "Skip",
+  "task_count": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{count} task",
+        "countPlural=other": "{count} tasks"
+      }
+    }
+  ],
+  "field_description": "Description",
+  "field_due_date": "Due date",
+  "optional": "Optional"
 }
