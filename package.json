@@ -8,7 +8,7 @@
     "dev": "vite",
     "build": "pnpm i18n && tsc --noEmit && vite build",
     "preview": "vite preview",
-    "i18n": "paraglide-js compile --project ./project.inlang --outdir ./src/paraglide --strategy baseLocale --silent",
+    "i18n": "node scripts/check-messages.mjs && paraglide-js compile --project ./project.inlang --outdir ./src/paraglide --strategy baseLocale --silent",
     "typecheck": "pnpm i18n && tsc --noEmit",
     "test": "vitest run",
     "test:watch": "vitest",

@@ -2,9 +2,6 @@ import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { App } from "@/App";
 import "@/index.css";
-import { m } from "@/paraglide/messages.js";
-
-document.title = m.app_name();
 
 const root = document.getElementById("root");
 if (!root) throw new Error("Missing #root element");

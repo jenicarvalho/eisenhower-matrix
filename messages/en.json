@@ -17,6 +17,7 @@
   "theme_light": "Light",
   "theme_dark": "Dark",
   "theme_system": "System",
+  "language_label": "Language",
   "creation_title": "New task",
   "field_title": "Title",
   "save": "Save",

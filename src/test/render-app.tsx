@@ -6,6 +6,7 @@ export async function renderApp() {
   const user = userEvent.setup();
   const result = render(<App />);
   // The app opens IndexedDB asynchronously; wait until it is interactive.
-  await screen.findByRole("textbox", { name: "Add a task" });
+  // The quick-add is the only textbox at start, whatever the language.
+  await screen.findByRole("textbox");
   return { user, ...result };
 }

@@ -1030,6 +1030,106 @@ function runHeadThemeScript() {
   new Function(script)();
 }
 
+describe("Language", () => {
+  const html = document.documentElement;
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  function languageSelect(name: "Language" | "Idioma") {
+    return screen.getByRole("combobox", { name });
+  }
+
+  it("switches every visible string and date to Portuguese at once, and remembers it", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2027-03-01T09:00:00"));
+    const first = await renderApp();
+    await addTask(first.user, "Renew passport", { dueDate: "2027-03-15" });
+    expect(html).toHaveAttribute("lang", "en");
+
+    await first.user.selectOptions(languageSelect("Language"), "Português (Brasil)");
+
+    expect(screen.getByRole("heading", { level: 1, name: "Matriz de Eisenhower" })).toBeVisible();
+    expect(screen.getByText("Foque no que importa.")).toBeVisible();
+    expect(screen.getByRole("textbox", { name: "Adicionar uma tarefa" })).toBeVisible();
+    const matrix = screen.getByRole("region", { name: "Matriz" });
+    for (const name of ["Fazer", "Agendar", "Delegar", "Eliminar"]) {
+      expect(within(matrix).getByRole("region", { name })).toBeVisible();
+    }
+    expect(within(matrix).getAllByText("Solte tarefas aqui")).toHaveLength(4);
+    const card = screen.getByRole("button", { name: "Renew passport" });
+    expect(within(card).getByText("15 de mar.")).toBeVisible();
+    expect(card).toHaveAccessibleDescription(/Vence em 15 de mar\./);
+    expect(screen.getByRole("button", { name: "Limpar concluídas" })).toBeVisible();
+    expect(html).toHaveAttribute("lang", "pt-BR");
+    expect(document.title).toBe("Matriz de Eisenhower");
+    // The selector keeps focus, so the switch doesn't strand keyboard users.
+    expect(languageSelect("Idioma")).toHaveFocus();
+    first.unmount();
+
+    const second = await renderApp();
+    expect(screen.getByRole("heading", { level: 1, name: "Matriz de Eisenhower" })).toBeVisible();
+    expect(html).toHaveAttribute("lang", "pt-BR");
+
+    await second.user.selectOptions(languageSelect("Idioma"), "English");
+    expect(screen.getByRole("heading", { level: 1, name: "Eisenhower Matrix" })).toBeVisible();
+    expect(
+      within(screen.getByRole("button", { name: "Renew passport" })).getByText("Mar 15"),
+    ).toBeVisible();
+    expect(html).toHaveAttribute("lang", "en");
+  });
+
+  it("opens in Portuguese on a first visit from a Portuguese browser", async () => {
+    vi.spyOn(navigator, "language", "get").mockReturnValue("pt-BR");
+    await renderApp();
+
+    expect(screen.getByRole("heading", { level: 1, name: "Matriz de Eisenhower" })).toBeVisible();
+    expect(languageSelect("Idioma")).toHaveValue("pt-BR");
+    expect(html).toHaveAttribute("lang", "pt-BR");
+  });
+
+  it("opens in English on a first visit from any other browser language", async () => {
+    vi.spyOn(navigator, "language", "get").mockReturnValue("en-US");
+    await renderApp();
+
+    expect(screen.getByRole("heading", { level: 1, name: "Eisenhower Matrix" })).toBeVisible();
+    expect(languageSelect("Language")).toHaveValue("en");
+    expect(html).toHaveAttribute("lang", "en");
+  });
+
+  it("keeps an explicit choice over the browser language", async () => {
+    vi.spyOn(navigator, "language", "get").mockReturnValue("pt-BR");
+    const first = await renderApp();
+    await first.user.selectOptions(languageSelect("Idioma"), "English");
+    first.unmount();
+
+    await renderApp();
+    expect(screen.getByRole("heading", { level: 1, name: "Eisenhower Matrix" })).toBeVisible();
+  });
+
+  it("announces drags in Portuguese", async () => {
+    vi.spyOn(navigator, "language", "get").mockReturnValue("pt-BR");
+    const { user } = await renderApp();
+    await user.type(screen.getByRole("textbox", { name: "Adicionar uma tarefa" }), "Regar{Enter}");
+    const dialog = await screen.findByRole("dialog", { name: "Nova tarefa" });
+    await user.click(within(dialog).getByRole("button", { name: "Salvar" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+
+    const card = await taskCard("Regar");
+    expect(card).toHaveAccessibleDescription(/Para pegar uma tarefa, pressione Espaço/);
+    card.focus();
+    await user.keyboard("[Space]");
+    expect(screen.getByRole("status")).toHaveTextContent(
+      "Regar foi pega, posição 1 de 1 em Caixa de entrada.",
+    );
+    await user.keyboard("[Escape]");
+    expect(screen.getByRole("status")).toHaveTextContent(
+      "A movimentação de Regar foi cancelada. Ela voltou para Caixa de entrada.",
+    );
+  });
+});
+
 describe("Storage failure", () => {
   it("tells the user when the browser's storage can't be opened", async () => {
     // Stand-in for a browser that refuses IndexedDB (e.g. some private modes).
