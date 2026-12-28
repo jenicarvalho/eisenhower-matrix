@@ -4,13 +4,15 @@
 
 A local-first web app for sorting tasks with the [Eisenhower Matrix](https://en.wikipedia.org/wiki/Time_management#Eisenhower_method). You decide what is urgent and what is important, and the matrix tells you whether to do the task, schedule it, delegate it or drop it.
 
-It runs in the browser, works offline and can be installed as a PWA. There is no account and no server: your tasks never leave your device.
+It runs in the browser, works offline and can be installed as a PWA. There is no account and no server: your Tasks never leave your device.
+
+The app is in active development. See [Project status](#project-status) for what works today.
 
 **Live app:** https://jenicarvalho.github.io/eisenhower-matrix/
 
 ## Screenshots
 
-<!-- Add the images to docs/screenshots/ and replace the placeholders below. -->
+Screenshots live in [`docs/screenshots/`](docs/screenshots/).
 
 | Light                                                                                 | Dark                                                                                |
 | ------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------- |
@@ -22,7 +24,9 @@ It runs in the browser, works offline and can be installed as a PWA. There is no
 
 ## How it works
 
-The screen has an **Inbox** for tasks you have not classified yet, next to a 2×2 **Matrix**:
+This section describes the finished app as the [product spec](https://github.com/jenicarvalho/eisenhower-matrix/issues/1) defines it. Parts of it are still being built.
+
+The screen has an **Inbox** for Tasks you have not classified yet, next to a 2×2 **Matrix** of four **Quadrants**:
 
 |                   | Urgent                    | Not urgent                          |
 | ----------------- | ------------------------- | ----------------------------------- |
@@ -30,26 +34,20 @@ The screen has an **Inbox** for tasks you have not classified yet, next to a 2×
 | **Not important** | **Delegate**: hand it off | **Eliminate**: consider dropping it |
 
 1. **Capture.** Type a title in the Inbox and press Enter. A small dialog lets you add a description and a due date.
-2. **Classify.** In the same dialog, answer **Urgent?** and **Important?** (Yes / No / Skip). With both answered, the task goes straight to its quadrant. If you skip either one, it waits in the Inbox.
-3. **Organize.** Drag tasks between the Inbox and the quadrants, or reorder them within a list. This works with a mouse, on touch screens and from the keyboard.
-4. **Finish.** Tick a task to complete it. Completed tasks are struck through and sink to the bottom of their list. Archive them with **Clear completed**, then restore or permanently delete them from the **Archive** panel.
+2. **Classify.** In the same dialog, answer **Urgent?** and **Important?** (Yes / No / Skip). With both answered, the Task goes straight to its Quadrant. If you skip either one, it waits in the Inbox.
+3. **Organize.** Drag Tasks between the Inbox and the Quadrants, or reorder them within a list. This works with a mouse, on touch screens and from the keyboard.
+4. **Finish.** Tick a Task to complete it. Completed Tasks are struck through and sink to the bottom of their list. Archive them with **Clear completed**, then restore or permanently delete them from the **Archive** panel.
 
-Each quadrant has its own behavior:
+Each Quadrant has its own behavior:
 
 - **Do** is a plain list.
-- **Schedule** asks for a date, so every scheduled task has one.
-- **Delegate** asks who the task was handed to and shows it on the card.
+- **Schedule** asks for a date, so every scheduled Task has one.
+- **Delegate** asks who the Task was handed to and shows it on the card.
 - **Eliminate** has an **Archive all** button.
 
-Tasks whose due date has passed get a red **Overdue** badge. They are never moved automatically: classification stays in your hands.
+A Task is **Overdue** when its due date is before today and it is not completed. Its due-date badge turns red, but it is never moved automatically: Classification stays in your hands.
 
-### Other features
-
-- **Offline and installable.** The app is a PWA that keeps working after the first visit and updates itself when a new version is deployed.
-- **Saved automatically.** Tasks live in IndexedDB and stay in sync across open tabs.
-- **Two languages.** English and Brazilian Portuguese. On the first visit, the language follows your browser.
-- **Light, dark or system theme**, applied before the first paint so the screen never flashes.
-- **Accessible.** Full keyboard support, drag-and-drop announcements for screen readers, and the page language follows the selected locale.
+The app also works offline, can be installed as a PWA, saves every change in the browser, comes in English and Brazilian Portuguese, and has Light, Dark and System themes.
 
 ## Tech stack
 
@@ -60,7 +58,7 @@ Tasks whose due date has passed get a red **Overdue** badge. They are never move
 | Styling         | [Tailwind CSS v4](https://tailwindcss.com), [shadcn/ui](https://ui.shadcn.com) on [Radix UI](https://www.radix-ui.com), [Lucide](https://lucide.dev) icons, [Inter](https://rsms.me/inter/) font |
 | Data            | [TanStack DB](https://tanstack.com/db) (IndexedDB for tasks, LocalStorage for preferences)                                                                                                       |
 | Ordering        | [fractional-indexing](https://github.com/rocicorp/fractional-indexing)                                                                                                                           |
-| Drag and drop   | [dnd-kit](https://dndkit.com)                                                                                                                                                                    |
+| Drag and drop   | [dnd-kit](https://dndkit.com) (planned, [#4](https://github.com/jenicarvalho/eisenhower-matrix/issues/4))                                                                                        |
 | i18n            | [Paraglide JS 2](https://inlang.com/m/gerre34r/library-inlang-paraglideJs)                                                                                                                       |
 | PWA             | [vite-plugin-pwa](https://vite-pwa-org.netlify.app)                                                                                                                                              |
 | Lint and format | [Biome](https://biomejs.dev)                                                                                                                                                                     |
@@ -79,19 +77,37 @@ pnpm dev
 
 ### Scripts
 
-| Command          | What it does                                                 |
-| ---------------- | ------------------------------------------------------------ |
-| `pnpm dev`       | Starts the development server                                |
-| `pnpm build`     | Compiles the messages, type-checks and builds for production |
-| `pnpm preview`   | Serves the production build locally                          |
-| `pnpm test`      | Runs the tests once (`pnpm test:watch` for watch mode)       |
-| `pnpm typecheck` | Compiles the messages and runs the TypeScript checker        |
-| `pnpm lint`      | Checks lint, formatting and import order                     |
-| `pnpm format`    | Fixes everything that can be fixed automatically             |
+| Command           | What it does                                                 |
+| ----------------- | ------------------------------------------------------------ |
+| `pnpm dev`        | Starts the development server                                |
+| `pnpm build`      | Compiles the messages, type-checks and builds for production |
+| `pnpm preview`    | Serves the production build locally                          |
+| `pnpm i18n`       | Compiles the translation messages into typed functions       |
+| `pnpm typecheck`  | Compiles the messages and runs the TypeScript checker        |
+| `pnpm test`       | Runs the tests once                                          |
+| `pnpm test:watch` | Runs the tests in watch mode                                 |
+| `pnpm lint`       | Checks lint, formatting and import order                     |
+| `pnpm lint:ci`    | Runs the same checks in CI mode, without changing any file   |
+| `pnpm format`     | Applies Biome's formatting and safe fixes                    |
 
 ## Project status
 
-The app is being built in vertical slices, each tracked as a GitHub issue. The full product spec is in [issue #1](https://github.com/jenicarvalho/eisenhower-matrix/issues/1), and the remaining work is in the [open issues](https://github.com/jenicarvalho/eisenhower-matrix/issues).
+The app is built in vertical slices, each tracked as a GitHub issue under the [product spec (#1)](https://github.com/jenicarvalho/eisenhower-matrix/issues/1).
+
+**Works today** ([#2](https://github.com/jenicarvalho/eisenhower-matrix/issues/2)):
+
+- The header with a large title that collapses into a sticky bar, the Inbox and an empty Matrix
+- Adding a Task to the Inbox, saved in the browser across reloads
+- Light, Dark and System themes, applied before the first paint
+- Installing the app as a PWA and using it offline
+
+**Planned:**
+
+- Creation dialog and Classification into Quadrants ([#3](https://github.com/jenicarvalho/eisenhower-matrix/issues/3))
+- Drag and drop between the Inbox and Quadrants, with manual ordering ([#4](https://github.com/jenicarvalho/eisenhower-matrix/issues/4))
+- Task details, the Overdue badge, delete, and Quadrant entry rules ([#5](https://github.com/jenicarvalho/eisenhower-matrix/issues/5))
+- Completing Tasks and the Archive ([#6](https://github.com/jenicarvalho/eisenhower-matrix/issues/6))
+- Brazilian Portuguese (pt-BR) ([#7](https://github.com/jenicarvalho/eisenhower-matrix/issues/7))
 
 ## Contributing
 
