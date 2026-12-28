@@ -44,7 +44,7 @@ Use these names for the branch, the commits and the PR title:
 
 If the branch already exists locally or on `origin`, stop and ask.
 
-`git switch --no-track -c <branch> origin/<base>`. This works the same in the main checkout and in a worktree. `--no-track` keeps the branch from tracking the base; step 6's `git push -u` points it at its own remote branch.
+`git switch --no-track -c <branch> origin/<base>`. This works the same in the main checkout and in a worktree. `--no-track` keeps the branch from tracking the base; step 7's `git push -u` points it at its own remote branch.
 
 ## 5. Implement
 
@@ -60,7 +60,11 @@ Read `.claude/skills/implement/SKILL.md` and follow it. It is user-invocable onl
 - **Commit:** stage only the files that belong to the change, never secrets or `.env` files. The subject is `<type>(#<id>): <title>`, followed by a blank line, a short body wrapped at 72 columns that gives the why, and the attribution trailer from the session's instructions.
 - **Review:** when it calls `code-review`, the fixed point is the base branch and the spec is the issue plus its parent. Commit real fixes as `refactor(#<id>): address review findings`, after the same checks. If there are no real findings, don't make an extra commit.
 
-## 6. Push and open the PR
+## 6. Before/after screenshots
+
+If the change alters what the user sees, follow [screenshots.md](screenshots.md): capture the same scene on the base branch and on this branch with the Playwright MCP, then publish the images to the orphan `screenshots` branch. Otherwise skip, and keep the reason for the report.
+
+## 7. Push and open the PR
 
 - `git push -u origin <branch>`.
 - Write the body following [pr-description.md](pr-description.md).
@@ -70,7 +74,7 @@ Read `.claude/skills/implement/SKILL.md` and follow it. It is user-invocable onl
 
 A local hook may guard this step: it denies merges and PR creates whose title or branch break the naming above. If it denies a create, fix the name. Don't route around it.
 
-## 7. Report
+## 8. Report
 
 Give the user:
 
@@ -78,5 +82,6 @@ Give the user:
 - the branch name and the base branch
 - the commits
 - whether the review found anything
+- the screenshot URLs, or why screenshots were skipped
 - the self-review gate list from `pr-description.md`
 - for a stacked PR, the merge order (parent first). If this PR is merged into the parent's branch instead of reaching `main` through a retarget, `Closes #<id>` won't fire, so the issue has to be closed by hand.

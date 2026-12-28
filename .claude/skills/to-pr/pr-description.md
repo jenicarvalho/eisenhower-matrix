@@ -25,6 +25,7 @@ The diff already shows *what* changed. The body exists to tell the reviewer thre
   - No em-dashes. No "This PR introduces…". No exclamation points, no hedging, and no "let me know if…".
 - **Formatting:** don't hard-wrap prose. Write one line per paragraph or bullet.
 - **Links:** link every issue and PR (`#n`). Never leave a bare ID.
+- **Screenshots:** show them only when step 6 captured them. They don't replace the manual checks, which stay unchecked.
 - **Stacked PRs:** start the body with `Stacked on #<parent PR>.` on its own line, before `Closes #<id>`.
 
 ## Template
@@ -42,6 +43,14 @@ Closes #<id>
 
 - **<consequence>.** <one sentence>
 - **<what this does NOT affect>.** <one sentence>
+
+## Screenshots   <!-- only when step 6 captured them; one table per scene -->
+
+<scene, e.g. "Task with Overdue badge, desktop">
+
+| Before | After |
+| --- | --- |
+| ![Before: <scene>](<before url>) | ![After: <scene>](<after url>) |
 
 ## Test plan
 
@@ -67,4 +76,5 @@ Run these checks and fix anything that fails. Then report one line per check (`p
 - **Why first:** does the first paragraph say why, not list what changed?
 - **Drift:** are there any file, symbol or test names that will go stale? Generalize them or cut them.
 - **Honest checkboxes:** is every ticked box a check that actually ran?
+- **Screenshots:** does every image URL return 200, does each pair show the change, and are the images free of personal data? `n/a` when step 6 skipped.
 - **Author test:** would a reviewer with one minute read it to the end? Cut anything they would skip.

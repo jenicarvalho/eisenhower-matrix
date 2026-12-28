@@ -7,3 +7,4 @@ coverage
 src/paraglide
 project.inlang/cache
 .claude/settings.local.json
+.playwright-mcp
