@@ -52,6 +52,12 @@ async function answer(
   await user.click(within(group).getByRole("radio", { name: label }));
 }
 
+/** Types a title into the quick-add and presses Enter; returns the creation dialog. */
+async function openCreation(user: UserEvent, title: string) {
+  await user.type(screen.getByRole("textbox", { name: "Add a task" }), `${title}{Enter}`);
+  return screen.findByRole("dialog", { name: "New task" });
+}
+
 /**
  * Types a title into the quick-add, presses Enter, answers the creation dialog's questions
  * (left unanswered when omitted) and saves.
@@ -67,8 +73,7 @@ async function addTask(
     delegatedTo?: string;
   } = {},
 ) {
-  await user.type(screen.getByRole("textbox", { name: "Add a task" }), `${title}{Enter}`);
-  const dialog = await screen.findByRole("dialog", { name: "New task" });
+  const dialog = await openCreation(user, title);
   if (details.description) {
     await user.type(
       within(dialog).getByRole("textbox", { name: "Description" }),
@@ -280,11 +285,6 @@ describe("Due-date badge", () => {
 });
 
 describe("Quadrant entry rules when creating", () => {
-  async function openCreation(user: UserEvent, title: string) {
-    await user.type(screen.getByRole("textbox", { name: "Add a task" }), `${title}{Enter}`);
-    return screen.findByRole("dialog", { name: "New task" });
-  }
-
   it("asks for a due date before saving a Task that resolves to Schedule", async () => {
     const { user } = await renderApp();
     const dialog = await openCreation(user, "Plan the offsite");
@@ -772,11 +772,6 @@ describe("Classification", () => {
 });
 
 describe("Classification preview", () => {
-  async function openDialog(user: UserEvent, title: string) {
-    await user.type(screen.getByRole("textbox", { name: "Add a task" }), `${title}{Enter}`);
-    return screen.findByRole("dialog", { name: "New task" });
-  }
-
   it.each<[AnswerLabel, AnswerLabel, string]>([
     ["Yes", "Yes", "Do"],
     ["No", "Yes", "Schedule"],
@@ -786,7 +781,7 @@ describe("Classification preview", () => {
     "Urgent %s and Important %s previews %s, where the Task is saved",
     async (urgent, important, target) => {
       const { user } = await renderApp();
-      const dialog = await openDialog(user, "Plan the launch");
+      const dialog = await openCreation(user, "Plan the launch");
 
       await answer(user, dialog, "Urgent?", urgent);
       await answer(user, dialog, "Important?", important);
@@ -807,7 +802,7 @@ describe("Classification preview", () => {
 
   it("says the Task stays in the Inbox while either answer is Skip, and saves it there", async () => {
     const { user } = await renderApp();
-    const dialog = await openDialog(user, "Think it over");
+    const dialog = await openCreation(user, "Think it over");
     const preview = within(dialog).getByRole("status");
     const stays = "Stays in the Inbox. Answer both to classify.";
     expect(preview).toHaveTextContent(stays);
@@ -825,7 +820,7 @@ describe("Classification preview", () => {
 
   it("updates the same polite status region as the answers change", async () => {
     const { user } = await renderApp();
-    const dialog = await openDialog(user, "Plan the launch");
+    const dialog = await openCreation(user, "Plan the launch");
     const preview = within(dialog).getByRole("status");
     expect(preview).toHaveAttribute("aria-live", "polite");
 

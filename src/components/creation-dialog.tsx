@@ -1,7 +1,6 @@
-import { Inbox } from "lucide-react";
 import { type FormEvent, type RefObject, useId, useState } from "react";
 import { DelegatedToField, DueDateField, Field } from "@/components/field";
-import { LOCATION_LABELS, QUADRANT_STYLES } from "@/components/locations";
+import { LOCATION_LABELS, LOCATION_STYLES } from "@/components/locations";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogClose, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
@@ -188,10 +187,7 @@ function Question({
  * so screen readers announce each change of destination.
  */
 function ClassificationPreview({ location }: { location: Location }) {
-  const { Icon, colorClassName } =
-    location === "inbox"
-      ? { Icon: Inbox, colorClassName: "text-muted-foreground" }
-      : QUADRANT_STYLES[location];
+  const { Icon, colorClassName } = LOCATION_STYLES[location];
   return (
     <p
       role="status"

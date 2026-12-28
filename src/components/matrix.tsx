@@ -1,7 +1,7 @@
 import { useDroppable } from "@dnd-kit/core";
 import { useId, useState } from "react";
 import { ConfirmDialog } from "@/components/confirm-dialog";
-import { type Lists, LOCATION_LABELS, QUADRANT_STYLES, QUADRANTS } from "@/components/locations";
+import { type Lists, LOCATION_LABELS, LOCATION_STYLES, QUADRANTS } from "@/components/locations";
 import { TaskCount } from "@/components/task-count";
 import { TaskList } from "@/components/task-list";
 import { Button } from "@/components/ui/button";
@@ -20,7 +20,7 @@ export function Matrix({ lists }: { lists: Lists }) {
 }
 
 function Quadrant({ location, tasks }: { location: QuadrantLocation; tasks: Task[] }) {
-  const { Icon, colorClassName } = QUADRANT_STYLES[location];
+  const { Icon, colorClassName } = LOCATION_STYLES[location];
   const headingId = useId();
   const { setNodeRef } = useDroppable({ id: location });
 
