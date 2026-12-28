@@ -823,6 +823,17 @@ describe("Arrow keys follow the on-screen layout", () => {
   /** What the drag announcements say now: where the lifted Task would land. */
   const announced = () => screen.getByRole("status");
 
+  /**
+   * Cancels the drag of `title` with Esc and waits until it is over, focus included:
+   * dnd-kit hands focus back to the card a frame later, and would steal it back from
+   * the next card a test focuses.
+   */
+  async function cancelDrag(user: UserEvent, title: string) {
+    await user.keyboard("[Escape]");
+    await waitFor(() => expect(announced()).toHaveTextContent(/was cancelled/));
+    await waitFor(() => expect(screen.getByRole("button", { name: title })).toHaveFocus());
+  }
+
   it("moves between the Inbox column and the 2×2 Matrix in the direction of the arrow", async () => {
     const { user } = await renderApp();
     await addTask(user, "Book flights");
@@ -861,25 +872,64 @@ describe("Arrow keys follow the on-screen layout", () => {
 
   it("keeps the position across lists, clamped to the end of a shorter list", async () => {
     const { user } = await renderApp();
-    await addTask(user, "Plan", { urgent: "No", important: "Yes", dueDate: "2027-03-15" });
+    await addTask(user, "Water the plants");
+    for (const title of ["Plan C", "Plan B", "Plan A"]) {
+      await addTask(user, title, { urgent: "No", important: "Yes", dueDate: "2027-03-15" });
+    }
     for (const title of ["Third", "Second", "First"]) {
       await addTask(user, title, { urgent: "Yes", important: "Yes" });
     }
     await within(quadrant("Do")).findByText("First");
 
+    // Second of three in Do lands second among the three in Schedule.
     screen.getByRole("button", { name: "Second" }).focus();
     await user.keyboard("[Space][ArrowRight]");
-    expect(announced()).toHaveTextContent("Second moved to position 2 of 2 in Schedule.");
-    await user.keyboard("[Escape]");
+    expect(announced()).toHaveTextContent("Second moved to position 2 of 4 in Schedule.");
+    await cancelDrag(user, "Second");
 
-    screen.getByRole("button", { name: "Third" }).focus();
+    // Third of three lands at the end of the one-Task Inbox.
+    await dragWithKeyboard(user, "Third", "[ArrowLeft]");
+    await waitFor(() => expect(inboxTaskTitles()).toEqual(["Water the plants", "Third"]));
+    expect(taskTitles(quadrant("Do"))).toEqual(["First", "Second"]);
+  });
+
+  it("leaves Do at its foot for the start of Delegate, and goes nowhere below or above the Inbox column", async () => {
+    const { user } = await renderApp();
+    await addTask(user, "Water the plants");
+    await addTask(user, "Pay rent", { urgent: "Yes", important: "Yes" });
+    await addTask(user, "Fix the leak", { urgent: "Yes", important: "Yes" });
+    await addTask(user, "Call Ann", { urgent: "Yes", important: "No", delegatedTo: "Ann" });
+    await within(quadrant("Delegate")).findByText("Call Ann");
+
+    screen.getByRole("button", { name: "Fix the leak" }).focus();
+    await user.keyboard("[Space][ArrowDown]");
+    expect(announced()).toHaveTextContent("Fix the leak moved to position 2 of 2 in Do.");
+    await user.keyboard("[ArrowDown]");
+    expect(announced()).toHaveTextContent("Fix the leak moved to position 1 of 2 in Delegate.");
+    await cancelDrag(user, "Fix the leak");
+
+    screen.getByRole("button", { name: "Water the plants" }).focus();
+    await user.keyboard("[Space][ArrowDown][ArrowUp]");
+    expect(announced()).toHaveTextContent("Picked up Water the plants, position 1 of 1 in Inbox.");
+    await cancelDrag(user, "Water the plants");
+  });
+
+  it("walks down from a full-width Inbox into the Matrix below it", async () => {
+    installLayout("tablet");
+    const { user } = await renderApp();
+    await addTask(user, "Water the plants");
+    await within(inbox()).findByText("Water the plants");
+
+    screen.getByRole("button", { name: "Water the plants" }).focus();
     await user.keyboard("[Space][ArrowRight]");
-    expect(announced()).toHaveTextContent("Third moved to position 2 of 2 in Schedule.");
-    await user.keyboard("[Escape]");
-
-    await dragWithKeyboard(user, "First", "[ArrowLeft]");
-    await waitFor(() => expect(inboxTaskTitles()).toEqual(["First"]));
-    expect(taskTitles(quadrant("Do"))).toEqual(["Second", "Third"]);
+    expect(announced()).toHaveTextContent("Picked up Water the plants, position 1 of 1 in Inbox.");
+    await user.keyboard("[ArrowDown]");
+    expect(announced()).toHaveTextContent("Water the plants moved to position 1 of 1 in Do.");
+    await user.keyboard("[ArrowRight]");
+    expect(announced()).toHaveTextContent("Water the plants moved to position 1 of 1 in Schedule.");
+    await user.keyboard("[ArrowUp]");
+    expect(announced()).toHaveTextContent("Water the plants moved to position 1 of 1 in Inbox.");
+    await cancelDrag(user, "Water the plants");
   });
 
   it("walks the stacked lists top to bottom with Up and Down, and ignores Left and Right", async () => {
@@ -911,7 +961,7 @@ describe("Arrow keys follow the on-screen layout", () => {
     expect(announced()).toHaveTextContent("Water the plants moved to position 2 of 2 in Do.");
     await user.keyboard("[ArrowUp][ArrowUp]");
     expect(announced()).toHaveTextContent("Water the plants moved to position 1 of 1 in Inbox.");
-    await user.keyboard("[Escape]");
+    await cancelDrag(user, "Water the plants");
   });
 
   it("explains the arrow keys in the drag instructions", async () => {

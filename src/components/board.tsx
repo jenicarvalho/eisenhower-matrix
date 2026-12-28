@@ -75,7 +75,7 @@ function overFor(lists: Lists, spot: Spot): UniqueIdentifier {
 /** Where a list sits on screen. */
 type Box = Pick<ClientRect, "top" | "left" | "bottom" | "right">;
 
-/** Sub-pixel rounding should not put two lists that touch on the same side of each other. */
+/** How far, in pixels, a list may overlap and still count as lying in a direction (sub-pixel rounding). */
 const TOLERANCE = 1;
 
 /**
@@ -89,7 +89,7 @@ function neighbor(code: string, from: Location, boxes: Map<Location, Box>): Loca
   const origin = boxes.get(from);
   if (!origin) return null;
   const horizontal = code === KeyboardCode.Left || code === KeyboardCode.Right;
-  let best: { location: Location; score: number[] } | null = null;
+  let best: { location: Location; rank: Rank } | null = null;
   for (const [location, box] of boxes) {
     if (location === from) continue;
     const gap = {
@@ -104,16 +104,25 @@ function neighbor(code: string, from: Location, boxes: Map<Location, Box>): Loca
       : box.left < origin.right && origin.left < box.right;
     if (!overlaps && !horizontal) continue;
     const offset = horizontal ? Math.abs(box.top - origin.top) : Math.abs(box.left - origin.left);
-    const score = [overlaps ? 0 : 1, gap, offset];
-    if (!best || isLower(score, best.score)) best = { location, score };
+    const rank: Rank = [overlaps ? 0 : 1, gap, offset];
+    if (!best || ranksBefore(rank, best.rank)) best = { location, rank };
   }
   return best?.location ?? null;
 }
 
-/** Whether one score ranks before another, comparing each part in turn. */
-function isLower(a: number[], b: number[]) {
-  const i = a.findIndex((part, index) => part !== b[index]);
-  return i !== -1 && (a[i] as number) < (b[i] as number);
+/**
+ * How close a list is in a direction, best first: sharing the row or column, then the
+ * gap to it, then how far its near edge is from lining up.
+ */
+type Rank = [apart: 0 | 1, gap: number, offset: number];
+
+/** Whether one list ranks before another, comparing each part of their rank in turn. */
+function ranksBefore(a: Rank, b: Rank) {
+  for (const [index, part] of a.entries()) {
+    const other = b[index] as number;
+    if (part !== other) return part < other;
+  }
+  return false;
 }
 
 /**
