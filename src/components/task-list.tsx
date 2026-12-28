@@ -10,9 +10,14 @@ export function TaskList({ tasks, emptyHint }: { tasks: Task[]; emptyHint?: stri
       {tasks.map((task) => (
         <li
           key={task.id}
-          className="rounded-xl bg-background px-3.5 py-2.5 text-[15px] leading-snug transition-colors"
+          className="flex items-start gap-3 rounded-xl bg-background px-3.5 py-2.5 text-[15px] leading-snug transition-colors"
         >
-          {task.title}
+          {/* Visual only until completing Tasks lands (#6), so it isn't announced as a control. */}
+          <span
+            aria-hidden
+            className="mt-0.5 size-[18px] shrink-0 rounded-full border-[1.5px] border-muted-foreground/40"
+          />
+          <span className="min-w-0 break-words">{task.title}</span>
         </li>
       ))}
     </ul>

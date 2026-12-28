@@ -17,12 +17,21 @@ export function useTasks(location: Location): Task[] {
   return data;
 }
 
+/** The input to `createTask`. Description and due date are optional. */
+type NewTask = {
+  title: string;
+  location: Location;
+  description?: string;
+  /** A local date, `YYYY-MM-DD`, or null for none. */
+  dueDate?: string | null;
+};
+
 export function useTaskActions() {
   const { tasks } = useStore();
 
-  /** Creates a Task at the top of the Inbox. Blank titles are ignored. */
-  function createTask(title: string): Task | null {
-    const location: Location = "inbox";
+  /** Creates a Task at the top of its Location. Blank titles are ignored. */
+  function createTask(draft: NewTask): Task | null {
+    const { title, location } = draft;
     const trimmed = title.trim();
     if (!trimmed) return null;
 
@@ -31,8 +40,8 @@ export function useTaskActions() {
     const task: Task = {
       id: crypto.randomUUID(),
       title: trimmed,
-      description: "",
-      dueDate: null,
+      description: draft.description?.trim() ?? "",
+      dueDate: draft.dueDate ?? null,
       completed: false,
       createdAt: new Date().toISOString(),
       location,
