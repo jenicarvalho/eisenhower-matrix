@@ -1,6 +1,6 @@
 import type { Location } from "./types";
 
-/** An answer to "Urgent?" or "Important?" in the creation dialog. */
+/** An answer to one of the Classification questions, Urgent or Important. */
 export type Answer = "yes" | "no" | "skip";
 
 /** The Classification rule. Skipping either question leaves the Task in the Inbox. */

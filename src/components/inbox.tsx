@@ -9,14 +9,14 @@ import { m } from "@/paraglide/messages.js";
 export function Inbox() {
   const tasks = useTasks("inbox");
   const [title, setTitle] = useState("");
-  /** The title handed to the creation dialog while it is open. */
-  const [creating, setCreating] = useState<string | null>(null);
+  /** The title handed to the creation dialog; null while it is closed. */
+  const [draftTitle, setDraftTitle] = useState<string | null>(null);
   const fieldRef = useRef<HTMLInputElement>(null);
   const headingId = useId();
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (title.trim()) setCreating(title.trim());
+    if (title.trim()) setDraftTitle(title.trim());
   }
 
   return (
@@ -44,12 +44,12 @@ export function Inbox() {
       </form>
       <TaskList tasks={tasks} />
       <CreationDialog
-        title={creating}
+        draftTitle={draftTitle}
         onCreated={() => {
-          setCreating(null);
+          setDraftTitle(null);
           setTitle("");
         }}
-        onCancel={() => setCreating(null)}
+        onCancel={() => setDraftTitle(null)}
         returnFocusTo={fieldRef}
       />
     </section>

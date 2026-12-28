@@ -12,12 +12,13 @@ function inbox() {
 }
 
 function inboxTaskTitles() {
-  return within(inbox())
-    .queryAllByRole("listitem")
-    .map((item) => item.textContent);
+  return taskTitles(inbox());
 }
 
-type Answer = "Yes" | "No" | "Skip";
+/** A Classification answer as its button reads on screen. */
+type AnswerLabel = "Yes" | "No" | "Skip";
+
+const QUADRANTS = ["Do", "Schedule", "Delegate", "Eliminate"];
 
 function quadrant(name: string) {
   return within(screen.getByRole("region", { name: "Matrix" })).getByRole("region", { name });
@@ -29,6 +30,16 @@ function taskTitles(list: HTMLElement) {
     .map((item) => item.textContent);
 }
 
+async function answer(
+  user: UserEvent,
+  dialog: HTMLElement,
+  question: "Urgent?" | "Important?",
+  label: AnswerLabel,
+) {
+  const group = within(dialog).getByRole("radiogroup", { name: question });
+  await user.click(within(group).getByRole("radio", { name: label }));
+}
+
 /**
  * Types a title into the quick-add, presses Enter, answers the creation dialog's questions
  * (left unanswered when omitted) and saves.
@@ -36,18 +47,12 @@ function taskTitles(list: HTMLElement) {
 async function addTask(
   user: UserEvent,
   title: string,
-  answers: { urgent?: Answer; important?: Answer } = {},
+  answers: { urgent?: AnswerLabel; important?: AnswerLabel } = {},
 ) {
   await user.type(screen.getByRole("textbox", { name: "Add a task" }), `${title}{Enter}`);
   const dialog = await screen.findByRole("dialog", { name: "New task" });
-  if (answers.urgent) {
-    const group = within(dialog).getByRole("radiogroup", { name: "Urgent?" });
-    await user.click(within(group).getByRole("radio", { name: answers.urgent }));
-  }
-  if (answers.important) {
-    const group = within(dialog).getByRole("radiogroup", { name: "Important?" });
-    await user.click(within(group).getByRole("radio", { name: answers.important }));
-  }
+  if (answers.urgent) await answer(user, dialog, "Urgent?", answers.urgent);
+  if (answers.important) await answer(user, dialog, "Important?", answers.important);
   await user.click(within(dialog).getByRole("button", { name: "Save" }));
   await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
 }
@@ -103,17 +108,13 @@ describe("Creation dialog", () => {
     const field = screen.getByRole("textbox", { name: "Add a task" });
     await user.type(field, "Typo{Enter}");
     const dialog = await screen.findByRole("dialog", { name: "New task" });
-    await user.click(
-      within(within(dialog).getByRole("radiogroup", { name: "Urgent?" })).getByRole("radio", {
-        name: "Yes",
-      }),
-    );
+    await answer(user, dialog, "Urgent?", "Yes");
 
     await close(user, dialog);
 
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
     expect(inboxTaskTitles()).toEqual([]);
-    for (const name of ["Do", "Schedule", "Delegate", "Eliminate"]) {
+    for (const name of QUADRANTS) {
       expect(taskTitles(quadrant(name))).toEqual([]);
     }
     await waitFor(() => expect(field).toHaveFocus());
@@ -121,7 +122,9 @@ describe("Creation dialog", () => {
 });
 
 describe("Optional details", () => {
-  it("creates a Task with a description and a due date filled in", async () => {
+  // Only checks that filling them in still creates the Task. Nothing shows the stored values
+  // yet; assert them once task details land (#5).
+  it("accepts a description and a due date when creating a Task", async () => {
     const { user } = await renderApp();
     await user.type(screen.getByRole("textbox", { name: "Add a task" }), "Renew passport{Enter}");
     const dialog = await screen.findByRole("dialog", { name: "New task" });
@@ -136,7 +139,7 @@ describe("Optional details", () => {
 });
 
 describe("Classification", () => {
-  it.each<[Answer, Answer, string]>([
+  it.each<[AnswerLabel, AnswerLabel, string]>([
     ["Yes", "Yes", "Do"],
     ["No", "Yes", "Schedule"],
     ["Yes", "No", "Delegate"],
@@ -147,12 +150,12 @@ describe("Classification", () => {
 
     expect(await within(quadrant(target)).findByText("Plan the launch")).toBeVisible();
     expect(inboxTaskTitles()).toEqual([]);
-    for (const other of ["Do", "Schedule", "Delegate", "Eliminate"].filter((q) => q !== target)) {
+    for (const other of QUADRANTS.filter((q) => q !== target)) {
       expect(taskTitles(quadrant(other))).toEqual([]);
     }
   });
 
-  it.each<[Answer, Answer]>([
+  it.each<[AnswerLabel, AnswerLabel]>([
     ["Yes", "Skip"],
     ["Skip", "No"],
   ])("Urgent %s and Important %s leaves the Task in the Inbox", async (urgent, important) => {
@@ -160,7 +163,7 @@ describe("Classification", () => {
     await addTask(user, "Think it over", { urgent, important });
 
     expect(await within(inbox()).findByText("Think it over")).toBeVisible();
-    for (const name of ["Do", "Schedule", "Delegate", "Eliminate"]) {
+    for (const name of QUADRANTS) {
       expect(taskTitles(quadrant(name))).toEqual([]);
     }
   });
@@ -218,7 +221,7 @@ describe("Layout", () => {
     expect(screen.getByText("Focus on what matters.")).toBeVisible();
 
     const matrix = screen.getByRole("region", { name: "Matrix" });
-    for (const name of ["Do", "Schedule", "Delegate", "Eliminate"]) {
+    for (const name of QUADRANTS) {
       const quadrant = within(matrix).getByRole("region", { name });
       expect(within(quadrant).queryAllByRole("listitem")).toHaveLength(0);
       expect(within(quadrant).getByText("Drop tasks here")).toBeVisible();

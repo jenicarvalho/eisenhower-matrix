@@ -17,12 +17,12 @@ export function useTasks(location: Location): Task[] {
   return data;
 }
 
-/** What the creation dialog collects. Description and due date are optional. */
-export type NewTask = {
+/** The input to `createTask`. Description and due date are optional. */
+type NewTask = {
   title: string;
   location: Location;
   description?: string;
-  /** A local date, `YYYY-MM-DD`. Empty or missing means no due date. */
+  /** A local date, `YYYY-MM-DD`, or null for none. */
   dueDate?: string | null;
 };
 
@@ -41,7 +41,7 @@ export function useTaskActions() {
       id: crypto.randomUUID(),
       title: trimmed,
       description: draft.description?.trim() ?? "",
-      dueDate: draft.dueDate || null,
+      dueDate: draft.dueDate ?? null,
       completed: false,
       createdAt: new Date().toISOString(),
       location,

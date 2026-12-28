@@ -8,23 +8,24 @@ import { type Answer, classify, useTaskActions } from "@/data";
 import { m } from "@/paraglide/messages.js";
 
 /**
- * The dialog the quick-add opens on Enter. `title` is the text typed so far; null keeps it
- * closed. `onCreated` runs after a Task is saved, `onCancel` on Cancel or Esc. Either way,
- * focus goes back to `returnFocusTo` so several Tasks can be added in a row.
+ * The dialog the quick-add opens on Enter. It is open while `draftTitle` (the text typed so
+ * far) is non-null. `onCreated` runs after a Task is saved; `onCancel` on Cancel, Esc or a
+ * click outside. Either way, focus goes back to `returnFocusTo` so several Tasks can be added
+ * in a row.
  */
 export function CreationDialog({
-  title,
+  draftTitle,
   onCreated,
   onCancel,
   returnFocusTo,
 }: {
-  title: string | null;
+  draftTitle: string | null;
   onCreated: () => void;
   onCancel: () => void;
   returnFocusTo: RefObject<HTMLElement | null>;
 }) {
   return (
-    <Dialog open={title !== null} onOpenChange={(open) => open || onCancel()}>
+    <Dialog open={draftTitle !== null} onOpenChange={(open) => open || onCancel()}>
       {/* No description: the fields are labelled, and Radix would otherwise warn. */}
       <DialogContent
         aria-describedby={undefined}
@@ -34,7 +35,7 @@ export function CreationDialog({
         }}
       >
         <DialogTitle>{m.creation_title()}</DialogTitle>
-        {title !== null && <CreationForm initialTitle={title} onCreated={onCreated} />}
+        {draftTitle !== null && <CreationForm initialTitle={draftTitle} onCreated={onCreated} />}
       </DialogContent>
     </Dialog>
   );
@@ -60,7 +61,7 @@ function CreationForm({
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const location = classify(urgent, important);
-    if (createTask({ title, location, description, dueDate })) onCreated();
+    if (createTask({ title, location, description, dueDate: dueDate || null })) onCreated();
   }
 
   return (
@@ -142,7 +143,7 @@ const ANSWERS: { value: Answer; label: () => string }[] = [
   { value: "skip", label: m.answer_skip },
 ];
 
-/** A Yes / No / Skip question. One answer is always selected; Skip is the default. */
+/** A Yes / No / Skip question. Once answered, one answer always stays selected. */
 function Question({
   label,
   value,
