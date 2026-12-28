@@ -953,6 +953,9 @@ describe("Classification preview", () => {
 async function dragWithKeyboard(user: UserEvent, title: string, keys: string) {
   screen.getByRole("button", { name: title }).focus();
   await user.keyboard(`[Space]${keys}[Space]`);
+  // dnd-kit hands focus back to the dragged card on the next frame. Wait for it, so it
+  // can't steal focus from a prompt the drop opened while a test is typing into it.
+  await new Promise((resolve) => requestAnimationFrame(resolve));
 }
 
 describe("Drag and drop with the keyboard", () => {
