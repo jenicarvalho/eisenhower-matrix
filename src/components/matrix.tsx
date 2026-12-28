@@ -1,8 +1,7 @@
 import { useDroppable } from "@dnd-kit/core";
 import { Ban, CalendarClock, type LucideIcon, Users, Zap } from "lucide-react";
 import { useId } from "react";
-import type { Lists } from "@/components/board";
-import { LOCATION_LABELS } from "@/components/location-label";
+import { type Lists, LOCATION_LABELS } from "@/components/locations";
 import { TaskCount } from "@/components/task-count";
 import { TaskList } from "@/components/task-list";
 import type { Quadrant as QuadrantLocation, Task } from "@/data";

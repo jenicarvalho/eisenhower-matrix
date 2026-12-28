@@ -1,5 +1,4 @@
 import { SortableContext, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable";
-import { CSS } from "@dnd-kit/utilities";
 import type { Location, Task } from "@/data";
 import { cn } from "@/lib/utils";
 import { m } from "@/paraglide/messages.js";
@@ -52,7 +51,10 @@ function SortableTask({ task }: { task: Task }) {
   return (
     <li
       ref={setNodeRef}
-      style={{ transform: CSS.Translate.toString(transform), transition }}
+      style={{
+        transform: transform ? `translate3d(${transform.x}px, ${transform.y}px, 0)` : undefined,
+        transition,
+      }}
       // While dragging, the card stays behind as the drop indicator.
       className={cn(
         "rounded-xl",

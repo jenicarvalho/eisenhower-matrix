@@ -21,16 +21,11 @@ import {
 } from "@dnd-kit/core";
 import { type PointerEvent, useRef, useState } from "react";
 import { Inbox } from "@/components/inbox";
-import { LOCATION_LABELS } from "@/components/location-label";
+import { type Lists, LOCATION_LABELS, LOCATIONS } from "@/components/locations";
 import { Matrix } from "@/components/matrix";
 import { TaskCard } from "@/components/task-list";
 import { type Location, type Task, useTaskActions, useTasks } from "@/data";
 import { m } from "@/paraglide/messages.js";
-
-export type Lists = Record<Location, Task[]>;
-
-/** Reading order: the order keyboard moves walk through the lists. */
-const LOCATIONS: Location[] = ["inbox", "do", "schedule", "delegate", "eliminate"];
 
 /** A place a Task can be dropped: a list and an index in it. */
 type Spot = { location: Location; index: number };
@@ -120,12 +115,14 @@ export function Board() {
   const { moveTask } = useTaskActions();
   /** While dragging: the dragged Task and the lists as they will look if it is dropped now. */
   const [drag, setDrag] = useState<{ task: Task; lists: Lists } | null>(null);
-  // dnd-kit reports drag events before React re-renders, so handlers read the latest state here.
+  // dnd-kit reports drag events before React re-renders, so handlers read the latest
+  // state here. It outlives the drag on purpose: the drop and cancel announcements
+  // run after their handlers and still need the dragged Task.
   const dragRef = useRef(drag);
   /** While dragging with the keyboard: what the Task is over. Pointer drags leave it null. */
   const keyboardOverRef = useRef<UniqueIdentifier | null>(null);
 
-  function update(next: typeof drag) {
+  function setDragState(next: typeof drag) {
     dragRef.current = next;
     setDrag(next);
   }
@@ -149,10 +146,14 @@ export function Board() {
 
   const detectCollisions: CollisionDetection = (args) => {
     if (keyboardOverRef.current != null) return [{ id: keyboardOverRef.current }];
-    // Mouse and touch: the list under the pointer, then the closest Task in it.
+    // Mouse and touch: the list under the pointer (or, between cards, the nearest
+    // one, so a drop always lands where the indicator shows), then its closest Task.
     const { droppableContainers } = args;
     const lists = droppableContainers.filter((container) => isLocation(container.id));
-    const [list] = pointerWithin({ ...args, droppableContainers: lists });
+    const [list] = [
+      ...pointerWithin({ ...args, droppableContainers: lists }),
+      ...closestCenter({ ...args, droppableContainers: lists }),
+    ];
     if (!list) return [];
     const tasks = droppableContainers.filter(
       (container) => container.data.current?.sortable?.containerId === list.id,
@@ -179,7 +180,7 @@ export function Board() {
     const task = location && live[location].find((candidate) => candidate.id === active.id);
     if (!task) return;
     keyboardOverRef.current = activatorEvent instanceof KeyboardEvent ? active.id : null;
-    update({ task, lists: live });
+    setDragState({ task, lists: live });
   }
 
   function handleDragOver({ active, over }: DragOverEvent) {
@@ -190,17 +191,17 @@ export function Board() {
     // Within one list, the sortable list shifts the Tasks on its own.
     if (!from || !to || from === to) return;
 
+    const spot = landing(current.lists, active.id, over.id);
+    if (!spot) return;
     const target = current.lists[to];
-    let index = isLocation(over.id)
-      ? target.length
-      : target.findIndex((task) => task.id === over.id);
     const translated = active.rect.current.translated;
-    const pointerBelow =
+    const draggedPastMidpoint =
       keyboardOverRef.current == null &&
+      !isLocation(over.id) &&
       translated &&
       translated.top > over.rect.top + over.rect.height / 2;
-    if (!isLocation(over.id) && pointerBelow) index += 1;
-    update({
+    const index = draggedPastMidpoint ? spot.index + 1 : spot.index;
+    setDragState({
       task: current.task,
       lists: {
         ...current.lists,

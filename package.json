@@ -19,7 +19,6 @@
   "dependencies": {
     "@dnd-kit/core": "^6.3.1",
     "@dnd-kit/sortable": "^10.0.0",
-    "@dnd-kit/utilities": "^3.2.2",
     "@fontsource-variable/inter": "^6.0.1",
     "@tanstack/db": "1.0.0-rc.1.10",
     "@tanstack/react-db": "1.0.0-rc.1.10",
