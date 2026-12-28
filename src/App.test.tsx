@@ -1507,6 +1507,7 @@ describe("Language", () => {
 
     expect(screen.getByRole("heading", { level: 1, name: "Matriz de Eisenhower" })).toBeVisible();
     expect(screen.getByText("Foque no que importa.")).toBeVisible();
+    expect(screen.getByText("Salvo apenas neste navegador · Funciona offline.")).toBeVisible();
     expect(screen.getByRole("textbox", { name: "Adicionar uma tarefa" })).toBeVisible();
     const matrix = screen.getByRole("region", { name: "Matriz" });
     for (const name of ["Fazer", "Agendar", "Delegar", "Eliminar"]) {
@@ -1638,5 +1639,106 @@ describe("Storage failure", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent(
       "Your tasks can't be saved in this browser.",
     );
+  });
+});
+
+describe("Storage notice and Install", () => {
+  /**
+   * The browser offering installation, a system boundary. Shaped like Chromium's
+   * BeforeInstallPromptEvent: a cancelable event whose prompt() shows the install dialog.
+   */
+  function offerInstall(outcome: "accepted" | "dismissed" = "accepted") {
+    const choice = Promise.resolve({ outcome, platform: "web" });
+    const event = Object.assign(new Event("beforeinstallprompt", { cancelable: true }), {
+      platforms: ["web"],
+      userChoice: choice,
+      prompt: vi.fn(() => choice),
+    });
+    act(() => {
+      window.dispatchEvent(event);
+    });
+    return event;
+  }
+
+  function installButton(name: "Install app" | "Instalar app" = "Install app") {
+    return screen.queryByRole("button", { name });
+  }
+
+  function findInstallButton(name: "Install app" | "Instalar app" = "Install app") {
+    return screen.findByRole("button", { name });
+  }
+
+  it("says Tasks are saved only in this browser and work offline", async () => {
+    await renderApp();
+
+    expect(screen.getByRole("contentinfo")).toHaveTextContent(
+      "Saved only in this browser · Works offline.",
+    );
+  });
+
+  it("offers Install only once the browser does, and shows the browser's prompt on click", async () => {
+    const { user } = await renderApp();
+    expect(installButton()).not.toBeInTheDocument();
+
+    const event = offerInstall();
+    expect(event.defaultPrevented).toBe(true);
+    await user.click(await findInstallButton());
+
+    expect(event.prompt).toHaveBeenCalledOnce();
+  });
+
+  it("removes Install once the app is installed, even from the browser's own menu", async () => {
+    await renderApp();
+    offerInstall();
+    expect(await findInstallButton()).toBeVisible();
+
+    act(() => {
+      window.dispatchEvent(new Event("appinstalled"));
+    });
+
+    expect(installButton()).not.toBeInTheDocument();
+  });
+
+  it("doesn't offer Install when already running as an installed app", async () => {
+    installMatchMedia({ dark: false, standalone: true });
+    await renderApp();
+
+    offerInstall();
+
+    expect(installButton()).not.toBeInTheDocument();
+  });
+
+  it("hides Install after the prompt is dismissed, until the browser offers it again", async () => {
+    const { user } = await renderApp();
+    offerInstall("dismissed");
+    await user.click(await findInstallButton());
+
+    // The browser allows one prompt() per offer.
+    await waitFor(() => expect(installButton()).not.toBeInTheDocument());
+
+    const again = offerInstall();
+    await user.click(await findInstallButton());
+    expect(again.prompt).toHaveBeenCalledOnce();
+  });
+
+  it("offers Install even when the browser offered it before the app finished loading", async () => {
+    offerInstall();
+
+    await renderApp();
+
+    expect(await findInstallButton()).toBeVisible();
+  });
+
+  it("keeps offering Install after the language changes", async () => {
+    const { user } = await renderApp();
+    offerInstall();
+    await findInstallButton();
+
+    await user.selectOptions(
+      screen.getByRole("combobox", { name: "Language" }),
+      "Português (Brasil)",
+    );
+
+    expect(await findInstallButton("Instalar app")).toBeVisible();
   });
 });
