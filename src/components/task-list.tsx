@@ -1,7 +1,16 @@
 import { SortableContext, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { CalendarDays, Check, Ellipsis, Trash2, UserRound } from "lucide-react";
-import { createContext, type KeyboardEvent, use, useId, useState } from "react";
+import {
+  createContext,
+  type FocusEvent,
+  type KeyboardEvent,
+  use,
+  useId,
+  useRef,
+  useState,
+} from "react";
 import { ConfirmDialog } from "@/components/confirm-dialog";
+import { Kbd } from "@/components/kbd";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -63,6 +72,23 @@ function SortableTask({ task }: { task: Task }) {
   const titleId = useId();
   const detailsId = useId();
   const openTask = use(OpenTaskContext);
+  /** Whether the card has keyboard focus, which shows the "Space to move" hint. */
+  const [keyboardFocus, setKeyboardFocus] = useState(false);
+  /**
+   * A pointer is pressed on the card, so a focus now comes from that press, not the
+   * keyboard. Cleared when the press ends too, so a press that never focuses the card
+   * (a touch that scrolls) can't hide the hint from a later Tab.
+   */
+  const pressedRef = useRef(false);
+
+  function handleFocus(event: FocusEvent<HTMLDivElement>) {
+    setKeyboardFocus(!pressedRef.current && event.currentTarget.matches(":focus-visible"));
+    pressedRef.current = false;
+  }
+
+  function releasePress() {
+    pressedRef.current = false;
+  }
 
   function handleKeyDown(event: KeyboardEvent<HTMLDivElement>) {
     listeners?.onKeyDown?.(event);
@@ -95,6 +121,17 @@ function SortableTask({ task }: { task: Task }) {
         role="button"
         tabIndex={0}
         onKeyDown={handleKeyDown}
+        // Capture, so dnd-kit's own pointer listener still runs.
+        onPointerDownCapture={() => {
+          pressedRef.current = true;
+        }}
+        onPointerUpCapture={releasePress}
+        onPointerCancelCapture={releasePress}
+        onFocus={handleFocus}
+        onBlur={() => {
+          setKeyboardFocus(false);
+          releasePress();
+        }}
         // A click that didn't start a drag (the pointer barely moved) opens the Task.
         onClick={() => openTask(task)}
         // Named by its title alone; the badges join the drag instructions as its description.
@@ -111,9 +148,28 @@ function SortableTask({ task }: { task: Task }) {
         <>
           <CompleteToggle task={task} />
           <TaskMenu task={task} />
+          {keyboardFocus && <MoveHint />}
         </>
       )}
     </li>
+  );
+}
+
+/**
+ * "Space to move", on a card focused from the keyboard. Hidden from screen readers: the
+ * card's drag instructions already tell them.
+ */
+function MoveHint() {
+  return (
+    <span
+      aria-hidden
+      className="pointer-events-none absolute right-2 -bottom-2.5 z-10 inline-flex items-center gap-1 rounded-full bg-foreground py-0.5 pr-2 pl-0.5 text-[11px] text-background shadow-sm"
+    >
+      <Kbd className="h-4 min-w-4 rounded-full border-0 bg-background/20 px-1.5 text-[10px] text-background shadow-none">
+        {m.key_space()}
+      </Kbd>{" "}
+      {m.task_move_hint()}
+    </span>
   );
 }
 
