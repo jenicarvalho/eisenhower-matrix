@@ -1,0 +1,301 @@
+import {
+  type Announcements,
+  type CollisionDetection,
+  closestCenter,
+  DndContext,
+  type DragEndEvent,
+  type DragOverEvent,
+  DragOverlay,
+  type DragStartEvent,
+  KeyboardCode,
+  type KeyboardCoordinateGetter,
+  KeyboardSensor,
+  MeasuringStrategy,
+  PointerSensor,
+  type PointerSensorOptions,
+  pointerWithin,
+  TouchSensor,
+  type UniqueIdentifier,
+  useSensor,
+  useSensors,
+} from "@dnd-kit/core";
+import { type PointerEvent, useRef, useState } from "react";
+import { Inbox } from "@/components/inbox";
+import { LOCATION_LABELS } from "@/components/location-label";
+import { Matrix } from "@/components/matrix";
+import { TaskCard } from "@/components/task-list";
+import { type Location, type Task, useTaskActions, useTasks } from "@/data";
+import { m } from "@/paraglide/messages.js";
+
+export type Lists = Record<Location, Task[]>;
+
+/** Reading order: the order keyboard moves walk through the lists. */
+const LOCATIONS: Location[] = ["inbox", "do", "schedule", "delegate", "eliminate"];
+
+/** A place a Task can be dropped: a list and an index in it. */
+type Spot = { location: Location; index: number };
+
+function isLocation(id: UniqueIdentifier): id is Location {
+  return (LOCATIONS as UniqueIdentifier[]).includes(id);
+}
+
+/** The list a droppable belongs to: a list's own id, or the list holding a Task. */
+function locate(lists: Lists, id: UniqueIdentifier): Location | null {
+  if (isLocation(id)) return id;
+  return LOCATIONS.find((location) => lists[location].some((task) => task.id === id)) ?? null;
+}
+
+/**
+ * Where the dragged Task lands if it is dropped over `overId` now, and the other
+ * Tasks of that list in order. Over a Task of its own list, it takes that Task's
+ * place, as the sortable list shows it; over a list, it goes to the end.
+ */
+function landing(lists: Lists, activeId: UniqueIdentifier, overId: UniqueIdentifier) {
+  const location = locate(lists, overId);
+  if (!location) return null;
+  const list = lists[location];
+  const others = list.filter((task) => task.id !== activeId);
+  const index = isLocation(overId) ? others.length : list.findIndex((task) => task.id === overId);
+  return { location, index, others };
+}
+
+/**
+ * The droppable to report as "over" so that the dragged Task lands on `spot` (see
+ * `landing`): the Task now at that index, or the list itself to land at its end.
+ */
+function overFor(lists: Lists, spot: Spot): UniqueIdentifier {
+  return lists[spot.location][spot.index]?.id ?? spot.location;
+}
+
+/**
+ * The spot an arrow key moves to. Up and Down step one position and flow into the
+ * previous or next list at either end; Left and Right jump to the previous or next
+ * list at the same position.
+ */
+function step(code: string, from: Spot, count: number, lists: Lists): Spot | null {
+  const i = LOCATIONS.indexOf(from.location);
+  const previous = LOCATIONS[i - 1];
+  const next = LOCATIONS[i + 1];
+  switch (code) {
+    case KeyboardCode.Down:
+      if (from.index < count - 1) return { ...from, index: from.index + 1 };
+      return next ? { location: next, index: 0 } : null;
+    case KeyboardCode.Up:
+      if (from.index > 0) return { ...from, index: from.index - 1 };
+      return previous ? { location: previous, index: lists[previous].length } : null;
+    case KeyboardCode.Right:
+      return next ? { location: next, index: Math.min(from.index, lists[next].length) } : null;
+    case KeyboardCode.Left:
+      return previous
+        ? { location: previous, index: Math.min(from.index, lists[previous].length) }
+        : null;
+    default:
+      return null;
+  }
+}
+
+/** Mouse and pen. Touch is left to the TouchSensor, so a swipe still scrolls the page. */
+class MouseAndPenSensor extends PointerSensor {
+  static activators = [
+    {
+      eventName: "onPointerDown" as const,
+      handler: ({ nativeEvent: event }: PointerEvent, { onActivation }: PointerSensorOptions) => {
+        if (!event.isPrimary || event.button !== 0 || event.pointerType === "touch") return false;
+        onActivation?.({ event });
+        return true;
+      },
+    },
+  ];
+}
+
+/** The Inbox and the Matrix, with Tasks draggable between and within their lists. */
+export function Board() {
+  const live: Lists = {
+    inbox: useTasks("inbox"),
+    do: useTasks("do"),
+    schedule: useTasks("schedule"),
+    delegate: useTasks("delegate"),
+    eliminate: useTasks("eliminate"),
+  };
+  const { moveTask } = useTaskActions();
+  /** While dragging: the dragged Task and the lists as they will look if it is dropped now. */
+  const [drag, setDrag] = useState<{ task: Task; lists: Lists } | null>(null);
+  // dnd-kit reports drag events before React re-renders, so handlers read the latest state here.
+  const dragRef = useRef(drag);
+  /** While dragging with the keyboard: what the Task is over. Pointer drags leave it null. */
+  const keyboardOverRef = useRef<UniqueIdentifier | null>(null);
+
+  function update(next: typeof drag) {
+    dragRef.current = next;
+    setDrag(next);
+  }
+
+  // Keyboard moves are logical rather than geometric, so they stay predictable while
+  // the lists reflow around the dragged Task, on any screen width.
+  const moveWithKeyboard: KeyboardCoordinateGetter = (event, { context, currentCoordinates }) => {
+    const current = dragRef.current;
+    const over = keyboardOverRef.current;
+    const from = current && over != null && landing(current.lists, current.task.id, over);
+    if (!from) return undefined;
+    const to = step(event.code, from, from.others.length + 1, current.lists);
+    if (!to) return undefined;
+    event.preventDefault();
+    const target = overFor(current.lists, to);
+    keyboardOverRef.current = target;
+    // Move the lifted card onto its target; the collision check below decides the drop.
+    const rect = context.droppableRects.get(target);
+    return rect ? { x: rect.left, y: rect.top } : { ...currentCoordinates };
+  };
+
+  const detectCollisions: CollisionDetection = (args) => {
+    if (keyboardOverRef.current != null) return [{ id: keyboardOverRef.current }];
+    // Mouse and touch: the list under the pointer, then the closest Task in it.
+    const { droppableContainers } = args;
+    const lists = droppableContainers.filter((container) => isLocation(container.id));
+    const [list] = pointerWithin({ ...args, droppableContainers: lists });
+    if (!list) return [];
+    const tasks = droppableContainers.filter(
+      (container) => container.data.current?.sortable?.containerId === list.id,
+    );
+    return tasks.length > 0 ? closestCenter({ ...args, droppableContainers: tasks }) : [list];
+  };
+
+  const sensors = useSensors(
+    useSensor(MouseAndPenSensor, { activationConstraint: { distance: 6 } }),
+    // Hold to drag, so a quick swipe over a card still scrolls the page.
+    useSensor(TouchSensor, { activationConstraint: { delay: 250, tolerance: 8 } }),
+    useSensor(KeyboardSensor, {
+      coordinateGetter: moveWithKeyboard,
+      keyboardCodes: {
+        start: [KeyboardCode.Space],
+        cancel: [KeyboardCode.Esc],
+        end: [KeyboardCode.Space, KeyboardCode.Enter],
+      },
+    }),
+  );
+
+  function handleDragStart({ active, activatorEvent }: DragStartEvent) {
+    const location = locate(live, active.id);
+    const task = location && live[location].find((candidate) => candidate.id === active.id);
+    if (!task) return;
+    keyboardOverRef.current = activatorEvent instanceof KeyboardEvent ? active.id : null;
+    update({ task, lists: live });
+  }
+
+  function handleDragOver({ active, over }: DragOverEvent) {
+    const current = dragRef.current;
+    if (!current || !over) return;
+    const from = locate(current.lists, active.id);
+    const to = locate(current.lists, over.id);
+    // Within one list, the sortable list shifts the Tasks on its own.
+    if (!from || !to || from === to) return;
+
+    const target = current.lists[to];
+    let index = isLocation(over.id)
+      ? target.length
+      : target.findIndex((task) => task.id === over.id);
+    const translated = active.rect.current.translated;
+    const pointerBelow =
+      keyboardOverRef.current == null &&
+      translated &&
+      translated.top > over.rect.top + over.rect.height / 2;
+    if (!isLocation(over.id) && pointerBelow) index += 1;
+    update({
+      task: current.task,
+      lists: {
+        ...current.lists,
+        [from]: current.lists[from].filter((task) => task.id !== active.id),
+        [to]: [...target.slice(0, index), current.task, ...target.slice(index)],
+      },
+    });
+    // The Task now sits where the keyboard put it, so it is over itself.
+    if (keyboardOverRef.current != null) keyboardOverRef.current = active.id;
+  }
+
+  function handleDragEnd({ active, over }: DragEndEvent) {
+    const current = dragRef.current;
+    setDrag(null);
+    keyboardOverRef.current = null;
+    if (!current || !over) return;
+    const spot = landing(current.lists, active.id, over.id);
+    if (!spot) return;
+
+    const { task } = current;
+    const unmoved =
+      spot.location === task.location &&
+      live[task.location].findIndex((candidate) => candidate.id === task.id) === spot.index;
+    if (unmoved) return;
+    moveTask(task.id, {
+      location: spot.location,
+      after: spot.others[spot.index - 1]?.id ?? null,
+      before: spot.others[spot.index]?.id ?? null,
+    });
+  }
+
+  function handleDragCancel() {
+    setDrag(null);
+    keyboardOverRef.current = null;
+  }
+
+  /** The last position announced, so a move that changes nothing isn't announced again. */
+  const announcedRef = useRef("");
+
+  /** Announces where the dragged Task lands if it is dropped over `overId` now. */
+  function describe(
+    message: typeof m.drag_moved,
+    activeId: UniqueIdentifier,
+    overId: UniqueIdentifier,
+    { onlyIfMoved = false } = {},
+  ) {
+    const current = dragRef.current;
+    const spot = current && landing(current.lists, activeId, overId);
+    if (!current || !spot) return undefined;
+    const position = `${spot.location}:${spot.index}`;
+    if (onlyIfMoved && position === announcedRef.current) return undefined;
+    announcedRef.current = position;
+    return message({
+      title: current.task.title,
+      position: spot.index + 1,
+      count: spot.others.length + 1,
+      list: LOCATION_LABELS[spot.location](),
+    });
+  }
+
+  const announcements: Announcements = {
+    onDragStart: ({ active }) => describe(m.drag_picked_up, active.id, active.id),
+    onDragOver: ({ active, over }) =>
+      over ? describe(m.drag_moved, active.id, over.id, { onlyIfMoved: true }) : undefined,
+    onDragEnd: ({ active, over }) =>
+      over ? describe(m.drag_dropped, active.id, over.id) : undefined,
+    onDragCancel: () => {
+      const task = dragRef.current?.task;
+      return task
+        ? m.drag_cancelled({ title: task.title, list: LOCATION_LABELS[task.location]() })
+        : undefined;
+    },
+  };
+
+  const lists = drag?.lists ?? live;
+
+  return (
+    <DndContext
+      sensors={sensors}
+      collisionDetection={detectCollisions}
+      measuring={{ droppable: { strategy: MeasuringStrategy.Always } }}
+      accessibility={{
+        announcements,
+        screenReaderInstructions: { draggable: m.drag_instructions() },
+      }}
+      onDragStart={handleDragStart}
+      onDragOver={handleDragOver}
+      onDragEnd={handleDragEnd}
+      onDragCancel={handleDragCancel}
+    >
+      <main className="mx-auto grid max-w-6xl items-start gap-4 px-4 pb-16 sm:px-6 lg:grid-cols-[minmax(280px,340px)_1fr]">
+        <Inbox tasks={lists.inbox} />
+        <Matrix lists={lists} />
+      </main>
+      <DragOverlay>{drag ? <TaskCard task={drag.task} lifted /> : null}</DragOverlay>
+    </DndContext>
+  );
+}

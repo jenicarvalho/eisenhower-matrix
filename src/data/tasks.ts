@@ -53,7 +53,29 @@ export function useTaskActions() {
     return task;
   }
 
-  return { createTask };
+  /**
+   * Moves a Task to a Location, between the Tasks rendered just above (`after`) and
+   * just below (`before`) the drop position; null means the top or the bottom.
+   * Only the moved Task's record is rewritten: its neighbors keep their order.
+   */
+  function moveTask(
+    id: string,
+    to: { location: Location; after: string | null; before: string | null },
+  ) {
+    const current = tasks.get(id);
+    if (!current) return;
+    const above = to.after ? (tasks.get(to.after)?.order ?? null) : null;
+    const below = to.before ? (tasks.get(to.before)?.order ?? null) : null;
+    // Every write sends the full record (see the spec's data module notes).
+    const next: Task = {
+      ...current,
+      location: to.location,
+      order: generateKeyBetween(above, below),
+    };
+    tasks.update(id, (draft) => Object.assign(draft, next));
+  }
+
+  return { createTask, moveTask };
 }
 
 function firstOrder(all: Task[], location: Location): string | null {

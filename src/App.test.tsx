@@ -169,6 +169,129 @@ describe("Classification", () => {
   });
 });
 
+/**
+ * Moves a Task with the keyboard: focus it, Space to pick it up, the given keys
+ * (e.g. "[ArrowDown]"), then Space to drop. Up and Down move one place and flow
+ * through the lists in reading order (Inbox, Do, Schedule, Delegate, Eliminate);
+ * Left and Right jump to the previous or next list.
+ */
+async function dragWithKeyboard(user: UserEvent, title: string, keys: string) {
+  screen.getByRole("button", { name: title }).focus();
+  await user.keyboard(`[Space]${keys}[Space]`);
+}
+
+describe("Drag and drop with the keyboard", () => {
+  it("moves a Task from the Inbox into a Quadrant", async () => {
+    const { user } = await renderApp();
+    await addTask(user, "Write report");
+
+    await dragWithKeyboard(user, "Write report", "[ArrowDown]");
+
+    expect(await within(quadrant("Do")).findByText("Write report")).toBeVisible();
+    expect(inboxTaskTitles()).toEqual([]);
+  });
+
+  it("moves a Task between Quadrants and back to the Inbox, and keeps it there after a reload", async () => {
+    const first = await renderApp();
+    await addTask(first.user, "Book flights", { urgent: "Yes", important: "Yes" });
+    await within(quadrant("Do")).findByText("Book flights");
+
+    await dragWithKeyboard(first.user, "Book flights", "[ArrowRight][ArrowDown]");
+    expect(await within(quadrant("Delegate")).findByText("Book flights")).toBeVisible();
+    expect(taskTitles(quadrant("Do"))).toEqual([]);
+
+    await dragWithKeyboard(first.user, "Book flights", "[ArrowUp][ArrowUp][ArrowUp]");
+    expect(await within(inbox()).findByText("Book flights")).toBeVisible();
+    expect(taskTitles(quadrant("Delegate"))).toEqual([]);
+    first.unmount();
+
+    await renderApp();
+    expect(await within(inbox()).findByText("Book flights")).toBeVisible();
+    for (const name of QUADRANTS) {
+      expect(taskTitles(quadrant(name))).toEqual([]);
+    }
+  });
+
+  it("reorders Tasks within a list to the top, middle and bottom, and keeps the order after a reload", async () => {
+    const first = await renderApp();
+    for (const title of ["Third", "Second", "First"]) await addTask(first.user, title);
+    await within(inbox()).findByText("First");
+    expect(inboxTaskTitles()).toEqual(["First", "Second", "Third"]);
+
+    await dragWithKeyboard(first.user, "Third", "[ArrowUp][ArrowUp]");
+    await waitFor(() => expect(inboxTaskTitles()).toEqual(["Third", "First", "Second"]));
+
+    await dragWithKeyboard(first.user, "Third", "[ArrowDown]");
+    await waitFor(() => expect(inboxTaskTitles()).toEqual(["First", "Third", "Second"]));
+
+    await dragWithKeyboard(first.user, "First", "[ArrowDown][ArrowDown]");
+    await waitFor(() => expect(inboxTaskTitles()).toEqual(["Third", "Second", "First"]));
+    first.unmount();
+
+    await renderApp();
+    await within(inbox()).findByText("First");
+    expect(inboxTaskTitles()).toEqual(["Third", "Second", "First"]);
+  });
+
+  it("drops a Task at a specific position in another list", async () => {
+    const { user } = await renderApp();
+    await addTask(user, "Pay rent", { urgent: "Yes", important: "Yes" });
+    await addTask(user, "Fix the leak", { urgent: "Yes", important: "Yes" });
+    await addTask(user, "Call the plumber");
+    await within(inbox()).findByText("Call the plumber");
+    expect(taskTitles(quadrant("Do"))).toEqual(["Fix the leak", "Pay rent"]);
+
+    await dragWithKeyboard(user, "Call the plumber", "[ArrowDown][ArrowDown]");
+
+    await waitFor(() =>
+      expect(taskTitles(quadrant("Do"))).toEqual(["Fix the leak", "Call the plumber", "Pay rent"]),
+    );
+    expect(inboxTaskTitles()).toEqual([]);
+  });
+
+  it("puts the Task back where it was when the drag is cancelled with Esc", async () => {
+    const { user } = await renderApp();
+    await addTask(user, "Second");
+    await addTask(user, "First");
+    await within(inbox()).findByText("First");
+
+    screen.getByRole("button", { name: "First" }).focus();
+    await user.keyboard("[Space][ArrowDown][ArrowDown]");
+    await within(quadrant("Do")).findByText("First");
+    await user.keyboard("[Escape]");
+
+    await waitFor(() => expect(inboxTaskTitles()).toEqual(["First", "Second"]));
+    expect(taskTitles(quadrant("Do"))).toEqual([]);
+  });
+
+  it("announces each step of a drag to screen readers", async () => {
+    const { user } = await renderApp();
+    await addTask(user, "Pay rent", { urgent: "Yes", important: "Yes" });
+    await addTask(user, "Water the plants");
+    await within(inbox()).findByText("Water the plants");
+    const announcement = () => screen.getByRole("status");
+    const card = screen.getByRole("button", { name: "Water the plants" });
+    expect(card).toHaveAccessibleDescription(/To pick up a task, press Space/);
+
+    card.focus();
+    await user.keyboard("[Space]");
+    expect(announcement()).toHaveTextContent(
+      "Picked up Water the plants, position 1 of 1 in Inbox.",
+    );
+    await user.keyboard("[ArrowDown][ArrowDown]");
+    expect(announcement()).toHaveTextContent("Water the plants moved to position 2 of 2 in Do.");
+    await user.keyboard("[Space]");
+    expect(announcement()).toHaveTextContent("Water the plants dropped at position 2 of 2 in Do.");
+
+    // Dropped into another list, the card is a new element.
+    screen.getByRole("button", { name: "Water the plants" }).focus();
+    await user.keyboard("[Space][ArrowUp][Escape]");
+    expect(announcement()).toHaveTextContent(
+      "Moving Water the plants was cancelled. It is back in Do.",
+    );
+  });
+});
+
 describe("Task counts", () => {
   it("shows how many Tasks the Inbox and each Quadrant hold", async () => {
     const { user } = await renderApp();
