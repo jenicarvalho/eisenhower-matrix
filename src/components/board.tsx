@@ -24,6 +24,7 @@ import { type PointerEvent, useRef, useState } from "react";
 import { EditDialog } from "@/components/edit-dialog";
 import { EntryPrompt } from "@/components/entry-prompt";
 import { Inbox } from "@/components/inbox";
+import { Kbd } from "@/components/kbd";
 import { type Lists, LOCATION_LABELS, LOCATIONS } from "@/components/locations";
 import { Matrix } from "@/components/matrix";
 import { OpenTaskContext, TaskCard } from "@/components/task-list";
@@ -203,6 +204,8 @@ export function Board() {
   } | null>(null);
   /** While dragging with the keyboard: what the Task is over. Pointer drags leave it null. */
   const keyboardOverRef = useRef<UniqueIdentifier | null>(null);
+  /** While dragging with the keyboard: where the Task lands, as last announced. */
+  const [moveStatus, setMoveStatus] = useState<Place | null>(null);
 
   function setDragState(next: typeof drag) {
     dragRef.current = next;
@@ -300,6 +303,7 @@ export function Board() {
   function handleDragEnd({ active, over }: DragEndEvent) {
     const current = dragRef.current;
     setDrag(null);
+    setMoveStatus(null);
     keyboardOverRef.current = null;
     if (!current || !over) return;
     const spot = landing(current.lists, active.id, over.id);
@@ -324,18 +328,23 @@ export function Board() {
 
   function handleDragCancel() {
     setDrag(null);
+    setMoveStatus(null);
     keyboardOverRef.current = null;
   }
 
   /** The last position announced, so a move that changes nothing isn't announced again. */
   const announcedRef = useRef("");
 
-  /** Announces where the dragged Task lands if it is dropped over `overId` now. */
+  /**
+   * Announces where the dragged Task lands if it is dropped over `overId` now. While it
+   * is moved with the keyboard, `showStatus` also shows that on screen, from the same
+   * words, so what is seen and what is heard never disagree.
+   */
   function describe(
     message: typeof m.drag_moved,
     activeId: UniqueIdentifier,
     overId: UniqueIdentifier,
-    { onlyIfMoved = false } = {},
+    { onlyIfMoved = false, showStatus = false } = {},
   ) {
     const current = dragRef.current;
     const spot = current && landing(current.lists, activeId, overId);
@@ -343,18 +352,22 @@ export function Board() {
     const position = `${spot.location}:${spot.index}`;
     if (onlyIfMoved && position === announcedRef.current) return undefined;
     announcedRef.current = position;
-    return message({
-      title: current.task.title,
+    const place: Place = {
       position: spot.index + 1,
       count: spot.others.length + 1,
       list: LOCATION_LABELS[spot.location](),
-    });
+    };
+    if (showStatus && keyboardOverRef.current != null) setMoveStatus(place);
+    return message({ title: current.task.title, ...place });
   }
 
   const announcements: Announcements = {
-    onDragStart: ({ active }) => describe(m.drag_picked_up, active.id, active.id),
+    onDragStart: ({ active }) =>
+      describe(m.drag_picked_up, active.id, active.id, { showStatus: true }),
     onDragOver: ({ active, over }) =>
-      over ? describe(m.drag_moved, active.id, over.id, { onlyIfMoved: true }) : undefined,
+      over
+        ? describe(m.drag_moved, active.id, over.id, { onlyIfMoved: true, showStatus: true })
+        : undefined,
     onDragEnd: ({ active, over }) =>
       over ? describe(m.drag_dropped, active.id, over.id) : undefined,
     onDragCancel: () => {
@@ -405,6 +418,42 @@ export function Board() {
         onCancel={() => setPending(null)}
       />
       <DragOverlay>{drag ? <TaskCard task={drag.task} lifted /> : null}</DragOverlay>
+      {moveStatus && <MoveStatus place={moveStatus} />}
     </DndContext>
+  );
+}
+
+/** Where a dragged Task lands, in the words the announcements use. */
+type Place = { position: number; count: number; list: string };
+
+/**
+ * The strip shown while a Task is moved with the keyboard: where it lands and the keys
+ * that move it. Hidden from screen readers, and not a live region: they hear the same
+ * thing from the drag announcements.
+ */
+function MoveStatus({ place }: { place: Place }) {
+  const keys: [keys: string[], label: string][] = [
+    [[m.key_up(), m.key_down()], m.drag_status_move()],
+    [[m.key_left(), m.key_right()], m.drag_status_change_list()],
+    [[m.key_space(), m.key_enter()], m.drag_status_drop()],
+    [[m.key_esc()], m.drag_status_cancel()],
+  ];
+  return (
+    <div
+      aria-hidden
+      className="pointer-events-none fixed inset-x-4 bottom-[max(1rem,env(safe-area-inset-bottom))] z-50 mx-auto flex w-fit max-w-[calc(100vw-2rem)] flex-wrap items-center justify-center gap-x-4 gap-y-2 rounded-2xl bg-card/85 px-4 py-2.5 text-[13px] shadow-lg ring-1 ring-black/5 backdrop-blur-xl backdrop-saturate-150 dark:ring-white/10"
+    >
+      <span className="font-medium text-[14px]">{m.drag_status(place)}</span>
+      {keys.map(([group, label]) => (
+        <span key={label} className="inline-flex items-center gap-1.5 text-muted-foreground">
+          {group.map((key) => (
+            <Kbd key={key} className="h-5 min-w-5 text-[11px]">
+              {key}
+            </Kbd>
+          ))}
+          {label}
+        </span>
+      ))}
+    </div>
   );
 }

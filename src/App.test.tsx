@@ -974,6 +974,125 @@ describe("Arrow keys follow the on-screen layout", () => {
   });
 });
 
+describe("Keyboard move hint and status", () => {
+  /** The "Space to move" hint shown with a Task card focused from the keyboard. */
+  const moveHint = () => screen.queryByText("to move");
+  /** The strip that shows where a Task moved with the keyboard will land. */
+  const moveStatus = () => screen.queryByText(/^Position \d+ of \d+ in /);
+  /** Whether an element is hidden from screen readers. */
+  const hiddenFromScreenReaders = (element: HTMLElement) =>
+    element.closest('[aria-hidden="true"]') !== null;
+
+  it("shows the Space to move hint when a Task card gets keyboard focus, not pointer focus", async () => {
+    const { user } = await renderApp();
+    await addTask(user, "Water the plants");
+    const card = await taskCard("Water the plants");
+
+    // Pressed with the mouse (and held, so the edit dialog doesn't open), it gets focus.
+    await user.pointer({ keys: "[MouseLeft>]", target: card });
+    expect(card).toHaveFocus();
+    expect(moveHint()).not.toBeInTheDocument();
+    await user.pointer({ keys: "[/MouseLeft]", target: document.body });
+    card.blur();
+
+    await user.click(screen.getByRole("textbox", { name: "Add a task" }));
+    await user.tab();
+    expect(card).toHaveFocus();
+    const hint = moveHint();
+    expect(hint).toBeVisible();
+    expect(hint).toHaveTextContent("Space to move");
+    expect(hiddenFromScreenReaders(hint as HTMLElement)).toBe(true);
+    expect(card).not.toHaveAccessibleDescription(/Space to move/);
+    expect(card).toHaveAccessibleName("Water the plants");
+
+    await user.tab();
+    expect(card).not.toHaveFocus();
+    expect(moveHint()).not.toBeInTheDocument();
+  });
+
+  it("shows where a Task moved with the keyboard will land, and hides it on drop", async () => {
+    const { user } = await renderApp();
+    await addTask(user, "Pay rent", { urgent: "Yes", important: "Yes" });
+    await addTask(user, "Water the plants");
+    await within(inbox()).findByText("Water the plants");
+    expect(moveStatus()).not.toBeInTheDocument();
+
+    act(() => screen.getByRole("button", { name: "Water the plants" }).focus());
+    expect(moveHint()).toBeVisible();
+    await user.keyboard("[Space]");
+    expect(moveStatus()).toHaveTextContent("Position 1 of 1 in Inbox");
+    // The strip takes over from the hint while moving.
+    expect(moveHint()).not.toBeInTheDocument();
+    const strip = moveStatus()?.parentElement as HTMLElement;
+    for (const key of ["Up", "Down", "Left", "Right", "Space", "Enter", "Esc"]) {
+      expect(within(strip).getByText(key)).toBeVisible();
+    }
+    // Screen readers already hear the announcements; the strip isn't read again.
+    expect(hiddenFromScreenReaders(strip)).toBe(true);
+    expect(screen.getAllByRole("status")).toHaveLength(1);
+
+    await user.keyboard("[ArrowRight]");
+    expect(moveStatus()).toHaveTextContent("Position 1 of 2 in Do");
+    await user.keyboard("[ArrowDown]");
+    expect(moveStatus()).toHaveTextContent("Position 2 of 2 in Do");
+    expect(screen.getByRole("status")).toHaveTextContent(
+      "Water the plants moved to position 2 of 2 in Do.",
+    );
+
+    await user.keyboard("[Space]");
+    expect(moveStatus()).not.toBeInTheDocument();
+    expect(await within(quadrant("Do")).findByText("Water the plants")).toBeVisible();
+  });
+
+  it("hides where a Task will land when the move is cancelled", async () => {
+    const { user } = await renderApp();
+    await addTask(user, "Second");
+    await addTask(user, "First");
+    await within(inbox()).findByText("First");
+
+    screen.getByRole("button", { name: "First" }).focus();
+    await user.keyboard("[Space][ArrowDown]");
+    expect(moveStatus()).toHaveTextContent("Position 2 of 2 in Inbox");
+    await user.keyboard("[Escape]");
+
+    expect(moveStatus()).not.toBeInTheDocument();
+    await waitFor(() => expect(inboxTaskTitles()).toEqual(["First", "Second"]));
+  });
+
+  it("doesn't show where a Task will land while it is dragged with the mouse", async () => {
+    const { user } = await renderApp();
+    await addTask(user, "Water the plants");
+    const card = await taskCard("Water the plants");
+
+    await user.pointer([
+      { keys: "[MouseLeft>]", target: card, coords: { x: 10, y: 10 } },
+      { target: card, coords: { x: 60, y: 60 } },
+    ]);
+    expect(screen.getByRole("status")).toHaveTextContent(/Picked up Water the plants/);
+    expect(moveStatus()).not.toBeInTheDocument();
+    await user.pointer({ keys: "[/MouseLeft]", target: card, coords: { x: 60, y: 60 } });
+  });
+
+  it("shows where a Task will land in the selected language", async () => {
+    const { user } = await renderApp();
+    await addTask(user, "Water the plants");
+    await within(inbox()).findByText("Water the plants");
+    await user.selectOptions(
+      screen.getByRole("combobox", { name: "Language" }),
+      "Português (Brasil)",
+    );
+    const card = await screen.findByRole("button", { name: "Water the plants" });
+
+    act(() => card.focus());
+    expect(screen.getByText("para mover")).toHaveTextContent("Espaço para mover");
+    await user.keyboard("[Space]");
+    expect(screen.getByText(/^Posição 1 de 1 na lista /)).toHaveTextContent(
+      "Posição 1 de 1 na lista Caixa de entrada",
+    );
+    await user.keyboard("[Escape]");
+  });
+});
+
 /** Fills the "Delegated to" prompt a drop into Delegate opens, and confirms the move. */
 async function answerDelegatePrompt(user: UserEvent, name: string) {
   const prompt = await screen.findByRole("dialog", { name: "Who is it delegated to?" });

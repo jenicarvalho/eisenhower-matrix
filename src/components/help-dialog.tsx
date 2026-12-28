@@ -1,5 +1,6 @@
 import { CircleHelp, X } from "lucide-react";
 import { type ReactNode, useEffect, useRef, useState } from "react";
+import { Kbd } from "@/components/kbd";
 import {
   Dialog,
   DialogClose,
@@ -102,12 +103,7 @@ function KeyRow({ keys, children }: { keys: string[]; children: ReactNode }) {
     <>
       <dt className="flex flex-wrap gap-1">
         {keys.map((key) => (
-          <kbd
-            key={key}
-            className="inline-flex h-6 min-w-6 items-center justify-center rounded-md border border-border bg-muted px-1.5 font-medium font-sans text-[12px] text-foreground shadow-[0_1px_0_var(--color-border)]"
-          >
-            {key}
-          </kbd>
+          <Kbd key={key}>{key}</Kbd>
         ))}
       </dt>
       <dd>{children}</dd>
