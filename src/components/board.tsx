@@ -41,6 +41,9 @@ import { m } from "@/paraglide/messages.js";
 /** A place a Task can be dropped: a list and an index in it. */
 type Spot = { location: Location; index: number };
 
+/** A Spot as the announcements and the move status put it: "position 2 of 3 in Do". */
+type Place = { position: number; count: number; list: string };
+
 function isLocation(id: UniqueIdentifier): id is Location {
   return (LOCATIONS as UniqueIdentifier[]).includes(id);
 }
@@ -336,40 +339,51 @@ export function Board() {
   const announcedRef = useRef("");
 
   /**
-   * Announces where the dragged Task lands if it is dropped over `overId` now. While it
-   * is moved with the keyboard, `showStatus` also shows that on screen, from the same
-   * words, so what is seen and what is heard never disagree.
+   * Where the dragged Task lands if it is dropped over `overId` now. With `onlyIfMoved`,
+   * nothing when that is where it was last announced.
    */
-  function describe(
-    message: typeof m.drag_moved,
+  function placeFor(
     activeId: UniqueIdentifier,
     overId: UniqueIdentifier,
-    { onlyIfMoved = false, showStatus = false } = {},
-  ) {
+    { onlyIfMoved = false } = {},
+  ): Place | undefined {
     const current = dragRef.current;
     const spot = current && landing(current.lists, activeId, overId);
-    if (!current || !spot) return undefined;
+    if (!spot) return undefined;
     const position = `${spot.location}:${spot.index}`;
     if (onlyIfMoved && position === announcedRef.current) return undefined;
     announcedRef.current = position;
-    const place: Place = {
+    return {
       position: spot.index + 1,
       count: spot.others.length + 1,
       list: LOCATION_LABELS[spot.location](),
     };
-    if (showStatus && keyboardOverRef.current != null) setMoveStatus(place);
-    return message({ title: current.task.title, ...place });
+  }
+
+  /** The announcement for the dragged Task at `place`. */
+  function describe(message: typeof m.drag_moved, place: Place | undefined) {
+    const task = dragRef.current?.task;
+    return task && place ? message({ title: task.title, ...place }) : undefined;
+  }
+
+  /**
+   * Shows `place` on screen while the Task is moved with the keyboard. It is the place
+   * just announced, so what is seen and what is heard never disagree.
+   */
+  function showOnScreen(place: Place | undefined) {
+    if (place && keyboardOverRef.current != null) setMoveStatus(place);
+    return place;
   }
 
   const announcements: Announcements = {
     onDragStart: ({ active }) =>
-      describe(m.drag_picked_up, active.id, active.id, { showStatus: true }),
+      describe(m.drag_picked_up, showOnScreen(placeFor(active.id, active.id))),
     onDragOver: ({ active, over }) =>
       over
-        ? describe(m.drag_moved, active.id, over.id, { onlyIfMoved: true, showStatus: true })
+        ? describe(m.drag_moved, showOnScreen(placeFor(active.id, over.id, { onlyIfMoved: true })))
         : undefined,
     onDragEnd: ({ active, over }) =>
-      over ? describe(m.drag_dropped, active.id, over.id) : undefined,
+      over ? describe(m.drag_dropped, placeFor(active.id, over.id)) : undefined,
     onDragCancel: () => {
       const task = dragRef.current?.task;
       return task
@@ -422,9 +436,6 @@ export function Board() {
     </DndContext>
   );
 }
-
-/** Where a dragged Task lands, in the words the announcements use. */
-type Place = { position: number; count: number; list: string };
 
 /**
  * The strip shown while a Task is moved with the keyboard: where it lands and the keys

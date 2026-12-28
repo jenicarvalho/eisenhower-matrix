@@ -74,7 +74,11 @@ function SortableTask({ task }: { task: Task }) {
   const openTask = use(OpenTaskContext);
   /** Whether the card has keyboard focus, which shows the "Space to move" hint. */
   const [keyboardFocus, setKeyboardFocus] = useState(false);
-  /** A pointer was just pressed on the card, so the focus that follows isn't from the keyboard. */
+  /**
+   * A pointer is pressed on the card, so a focus now comes from that press, not the
+   * keyboard. Cleared when the press ends too, so a press that never focuses the card
+   * (a touch that scrolls) can't hide the hint from a later Tab.
+   */
   const pressedRef = useRef(false);
 
   function handleFocus(event: FocusEvent<HTMLDivElement>) {
@@ -82,8 +86,7 @@ function SortableTask({ task }: { task: Task }) {
     pressedRef.current = false;
   }
 
-  function handleBlur() {
-    setKeyboardFocus(false);
+  function releasePress() {
     pressedRef.current = false;
   }
 
@@ -122,8 +125,13 @@ function SortableTask({ task }: { task: Task }) {
         onPointerDownCapture={() => {
           pressedRef.current = true;
         }}
+        onPointerUpCapture={releasePress}
+        onPointerCancelCapture={releasePress}
         onFocus={handleFocus}
-        onBlur={handleBlur}
+        onBlur={() => {
+          setKeyboardFocus(false);
+          releasePress();
+        }}
         // A click that didn't start a drag (the pointer barely moved) opens the Task.
         onClick={() => openTask(task)}
         // Named by its title alone; the badges join the drag instructions as its description.

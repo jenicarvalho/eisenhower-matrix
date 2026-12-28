@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { act, render, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import type { UserEvent } from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { App } from "@/App";
@@ -979,6 +979,9 @@ describe("Keyboard move hint and status", () => {
   const moveHint = () => screen.queryByText("to move");
   /** The strip that shows where a Task moved with the keyboard will land. */
   const moveStatus = () => screen.queryByText(/^Position \d+ of \d+ in /);
+  // Cards are focused inside act() where a test then checks the hint: the focus event
+  // updates React state, which act() flushes before the next assertion.
+
   /** Whether an element is hidden from screen readers. */
   const hiddenFromScreenReaders = (element: HTMLElement) =>
     element.closest('[aria-hidden="true"]') !== null;
@@ -1008,6 +1011,13 @@ describe("Keyboard move hint and status", () => {
     await user.tab();
     expect(card).not.toHaveFocus();
     expect(moveHint()).not.toBeInTheDocument();
+
+    // A touch that scrolls the page instead presses the card without focusing it.
+    fireEvent.pointerDown(card, { pointerType: "touch" });
+    fireEvent.pointerCancel(card, { pointerType: "touch" });
+    await user.tab({ shift: true });
+    expect(card).toHaveFocus();
+    expect(moveHint()).toBeVisible();
   });
 
   it("shows where a Task moved with the keyboard will land, and hides it on drop", async () => {
