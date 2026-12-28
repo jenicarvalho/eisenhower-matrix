@@ -56,7 +56,7 @@ export function Inbox({ tasks }: { tasks: Task[] }) {
             aria-hidden
             className="pointer-events-none absolute inset-y-0 right-2.5 my-auto text-muted-foreground"
           >
-            {m.quick_add_enter_cue()}
+            {m.key_enter_symbol()}
           </Kbd>
         )}
       </form>

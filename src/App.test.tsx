@@ -174,15 +174,20 @@ describe("First-run hints", () => {
     await dragWithKeyboard(first.user, "Call the bank", "[ArrowRight]");
     await within(quadrant("Do")).findByText("Call the bank");
     expect(screen.queryByText(FIRST_MOVE_HINT)).not.toBeInTheDocument();
-
-    // A later theme change keeps the move remembered too.
-    await first.user.click(screen.getByRole("radio", { name: "Light" }));
     first.unmount();
 
+    // Remembering the move keeps the theme chosen before it.
+    const second = await renderApp();
+    expect(await within(inbox()).findByText("Write report")).toBeVisible();
+    expect(screen.queryByText(FIRST_MOVE_HINT)).not.toBeInTheDocument();
+    expect(screen.getByRole("radio", { name: "Dark" })).toBeChecked();
+
+    // And a later theme change keeps the move remembered.
+    await second.user.click(screen.getByRole("radio", { name: "Light" }));
+    second.unmount();
     await renderApp();
     expect(await within(inbox()).findByText("Write report")).toBeVisible();
     expect(screen.queryByText(FIRST_MOVE_HINT)).not.toBeInTheDocument();
-    expect(screen.getByRole("radio", { name: "Light" })).toBeChecked();
   });
 
   it("drops the hint once a move confirmed through an entry prompt lands", async () => {

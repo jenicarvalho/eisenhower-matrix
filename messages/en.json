@@ -8,7 +8,7 @@
   "inbox_first_move_hint": "Drag a task into a Quadrant. On touch, press and hold.",
   "quick_add_label": "Add a task",
   "quick_add_placeholder": "Add a task…",
-  "quick_add_enter_cue": "↵",
+  "key_enter_symbol": "↵",
   "matrix_label": "Matrix",
   "quadrant_do": "Do",
   "quadrant_schedule": "Schedule",

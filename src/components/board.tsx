@@ -33,7 +33,6 @@ import {
   type Location,
   promptForEntry,
   type Task,
-  usePreferenceActions,
   useTaskActions,
   useTasks,
 } from "@/data";
@@ -192,13 +191,7 @@ export function Board() {
     delegate: useTasks("delegate"),
     eliminate: useTasks("eliminate"),
   };
-  const taskActions = useTaskActions();
-  const { markTaskMoved } = usePreferenceActions();
-  /** Moves a Task and remembers that the user knows how, for the first-move hint. */
-  const moveTask: typeof taskActions.moveTask = (...args) => {
-    taskActions.moveTask(...args);
-    markTaskMoved();
-  };
+  const { moveTask } = useTaskActions();
   /** While dragging: the dragged Task and the lists as they will look if it is dropped now. */
   const [drag, setDrag] = useState<{ task: Task; lists: Lists } | null>(null);
   // dnd-kit reports drag events before React re-renders, so handlers read the latest
