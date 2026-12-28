@@ -16,4 +16,7 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup();
+  // The browser's install offer lasts the whole page load, which here spans every test.
+  // End each test as if the app were installed, so no offer leaks into the next one.
+  window.dispatchEvent(new Event("appinstalled"));
 });

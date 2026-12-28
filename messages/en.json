@@ -4,6 +4,8 @@
   "app_short_name": "Eisenhower",
   "app_tagline": "Focus on what matters.",
   "storage_unavailable": "Your tasks can't be saved in this browser. Check that site data is allowed and reload.",
+  "storage_notice": "Saved only in this browser · Works offline.",
+  "install_app": "Install app",
   "inbox_title": "Inbox",
   "inbox_first_move_hint": "Drag a task into a Quadrant. On touch, press and hold.",
   "quick_add_label": "Add a task",
@@ -114,7 +116,5 @@
   "key_up": "Up",
   "key_down": "Down",
   "key_left": "Left",
-  "key_right": "Right",
-  "storage_notice": "Saved only in this browser · Works offline.",
-  "install_app": "Install app"
+  "key_right": "Right"
 }
