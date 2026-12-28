@@ -55,7 +55,17 @@ async function answer(
 /** Types a title into the quick-add and presses Enter; returns the creation dialog. */
 async function openCreation(user: UserEvent, title: string) {
   await user.type(screen.getByRole("textbox", { name: "Add a task" }), `${title}{Enter}`);
-  return screen.findByRole("dialog", { name: "New task" });
+  const dialog = await screen.findByRole("dialog", { name: "New task" });
+  await waitForOpeningFocus(within(dialog).getByRole("textbox", { name: "Title" }));
+  return dialog;
+}
+
+/**
+ * Waits for a dialog to move focus to its first field, as a user would before typing. The
+ * dialog focuses (and selects) that field just after opening, so typing earlier can lose keys.
+ */
+async function waitForOpeningFocus(field: HTMLElement) {
+  await waitFor(() => expect(field).toHaveFocus());
 }
 
 /**
@@ -1270,6 +1280,7 @@ describe("Keyboard move hint and status", () => {
 async function answerDelegatePrompt(user: UserEvent, name: string) {
   const prompt = await screen.findByRole("dialog", { name: "Who is it delegated to?" });
   const field = within(prompt).getByRole("textbox", { name: "Delegated to" });
+  await waitForOpeningFocus(field);
   await user.clear(field);
   await user.type(field, name);
   await user.click(within(prompt).getByRole("button", { name: "Move" }));
