@@ -57,7 +57,7 @@ Click a Task to edit its title, description, due date and "Delegated to". Delete
 
 New users get a few hints along the way: a ↵ key cap in the quick-add field while it has text, and a drag hint under the Inbox that goes away after the first move. The **How to use** dialog (the help button in the header, or the `?` key) explains the mouse, touch and keyboard controls.
 
-The app speaks English, Brazilian Portuguese and Italian. On the first visit it follows the browser language, and the selector in the header switches it at any time. It also works offline, saves every change in the browser, and has Light, Dark and System themes. A line at the bottom of the page reminds you that your Tasks are saved only in this browser, and an **Install app** button appears when the browser can install it as a PWA.
+The app speaks English, Brazilian Portuguese and Italian. On the first visit it follows the browser language, and the selector in the header switches it at any time. It also works offline, saves every change in the browser, and has Light, Dark and System themes. A line at the bottom of the page reminds you that your Tasks are saved only in this browser, an **Install app** button appears when the browser can install it as a PWA, and a small link points to this repository on GitHub.
 
 ## Tech stack
 
@@ -119,6 +119,7 @@ Every slice is merged and live:
 - Classification preview in the creation dialog ([#29](https://github.com/jenicarvalho/eisenhower-matrix/issues/29))
 - Arrow keys follow the on-screen layout when moving a Task ([#24](https://github.com/jenicarvalho/eisenhower-matrix/issues/24))
 - Italian (it) ([#33](https://github.com/jenicarvalho/eisenhower-matrix/issues/33))
+- GitHub link in the footer ([#52](https://github.com/jenicarvalho/eisenhower-matrix/issues/52))
 
 **Fixed:**
 
