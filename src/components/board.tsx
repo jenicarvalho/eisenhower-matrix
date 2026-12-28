@@ -1,5 +1,6 @@
 import {
   type Announcements,
+  type ClientRect,
   type CollisionDetection,
   closestCenter,
   DndContext,
@@ -71,31 +72,87 @@ function overFor(lists: Lists, spot: Spot): UniqueIdentifier {
   return lists[spot.location][spot.index]?.id ?? spot.location;
 }
 
+/** Where a list sits on screen. */
+type Box = Pick<ClientRect, "top" | "left" | "bottom" | "right">;
+
+/** Sub-pixel rounding should not put two lists that touch on the same side of each other. */
+const TOLERANCE = 1;
+
 /**
- * The spot an arrow key moves to. Up and Down step one position and flow into the
- * previous or next list at either end; Left and Right jump to the previous or next
- * list at the same position.
+ * The list nearest to `from` in the direction of an arrow key, judged from where the
+ * lists are on screen. Up and Down only go to a list that shares part of the column,
+ * so they walk a stack and stop at the foot of a column. Left and Right prefer a list
+ * that shares part of the row, and otherwise take the nearest list on that side (from
+ * the bottom row of the Matrix, Left still reaches the Inbox column).
  */
-function step(code: string, from: Spot, count: number, lists: Lists): Spot | null {
-  const i = LOCATIONS.indexOf(from.location);
-  const previous = LOCATIONS[i - 1];
-  const next = LOCATIONS[i + 1];
+function neighbor(code: string, from: Location, boxes: Map<Location, Box>): Location | null {
+  const origin = boxes.get(from);
+  if (!origin) return null;
+  const horizontal = code === KeyboardCode.Left || code === KeyboardCode.Right;
+  let best: { location: Location; score: number[] } | null = null;
+  for (const [location, box] of boxes) {
+    if (location === from) continue;
+    const gap = {
+      [KeyboardCode.Right]: box.left - origin.right,
+      [KeyboardCode.Left]: origin.left - box.right,
+      [KeyboardCode.Down]: box.top - origin.bottom,
+      [KeyboardCode.Up]: origin.top - box.bottom,
+    }[code];
+    if (gap === undefined || gap < -TOLERANCE) continue;
+    const overlaps = horizontal
+      ? box.top < origin.bottom && origin.top < box.bottom
+      : box.left < origin.right && origin.left < box.right;
+    if (!overlaps && !horizontal) continue;
+    const offset = horizontal ? Math.abs(box.top - origin.top) : Math.abs(box.left - origin.left);
+    const score = [overlaps ? 0 : 1, gap, offset];
+    if (!best || isLower(score, best.score)) best = { location, score };
+  }
+  return best?.location ?? null;
+}
+
+/** Whether one score ranks before another, comparing each part in turn. */
+function isLower(a: number[], b: number[]) {
+  const i = a.findIndex((part, index) => part !== b[index]);
+  return i !== -1 && (a[i] as number) < (b[i] as number);
+}
+
+/**
+ * The spot an arrow key moves to. Up and Down step one position and, at either end,
+ * flow into the list above (at its end) or below (at its start). Left and Right jump
+ * to the list beside it, at the same position or the end of that list.
+ */
+function step(
+  code: string,
+  from: Spot,
+  count: number,
+  lists: Lists,
+  boxes: Map<Location, Box>,
+): Spot | null {
+  if (code === KeyboardCode.Down && from.index < count - 1) {
+    return { ...from, index: from.index + 1 };
+  }
+  if (code === KeyboardCode.Up && from.index > 0) return { ...from, index: from.index - 1 };
+  const location = neighbor(code, from.location, boxes);
+  if (!location) return null;
+  const length = lists[location].length;
   switch (code) {
     case KeyboardCode.Down:
-      if (from.index < count - 1) return { ...from, index: from.index + 1 };
-      return next ? { location: next, index: 0 } : null;
+      return { location, index: 0 };
     case KeyboardCode.Up:
-      if (from.index > 0) return { ...from, index: from.index - 1 };
-      return previous ? { location: previous, index: lists[previous].length } : null;
-    case KeyboardCode.Right:
-      return next ? { location: next, index: Math.min(from.index, lists[next].length) } : null;
-    case KeyboardCode.Left:
-      return previous
-        ? { location: previous, index: Math.min(from.index, lists[previous].length) }
-        : null;
+      return { location, index: length };
     default:
-      return null;
+      return { location, index: Math.min(from.index, length) };
   }
+}
+
+/** Where each list is on screen. A list that takes up no space isn't on screen. */
+function listBoxes(rects: Map<UniqueIdentifier, ClientRect>) {
+  const boxes = new Map<Location, Box>();
+  for (const location of LOCATIONS) {
+    const rect = rects.get(location);
+    if (rect && (rect.width > 0 || rect.height > 0)) boxes.set(location, rect);
+  }
+  return boxes;
 }
 
 /** Mouse and pen. Touch is left to the TouchSensor, so a swipe still scrolls the page. */
@@ -143,14 +200,16 @@ export function Board() {
     setDrag(next);
   }
 
-  // Keyboard moves are logical rather than geometric, so they stay predictable while
-  // the lists reflow around the dragged Task, on any screen width.
+  // Arrow keys follow the lists as they are laid out on screen, on any screen width.
+  // Only whole lists are compared, never cards, so a move stays predictable while the
+  // cards reflow around the dragged Task.
   const moveWithKeyboard: KeyboardCoordinateGetter = (event, { context, currentCoordinates }) => {
     const current = dragRef.current;
     const over = keyboardOverRef.current;
     const from = current && over != null && landing(current.lists, current.task.id, over);
     if (!from) return undefined;
-    const to = step(event.code, from, from.others.length + 1, current.lists);
+    const boxes = listBoxes(context.droppableRects);
+    const to = step(event.code, from, from.others.length + 1, current.lists, boxes);
     if (!to) return undefined;
     event.preventDefault();
     const target = overFor(current.lists, to);

@@ -42,7 +42,7 @@
   "field_due_date": "Data de vencimento",
   "optional": "Opcional",
   "drag_role_description": "tarefa arrastável",
-  "drag_instructions": "Para pegar uma tarefa, pressione Espaço. Enquanto arrasta, pressione Para cima ou Para baixo para movê-la uma posição, ou Esquerda ou Direita para passar para outra lista. Pressione Espaço ou Enter para soltá-la, ou Esc para cancelar.",
+  "drag_instructions": "Para pegar uma tarefa, pressione Espaço. Enquanto arrasta, pressione Para cima ou Para baixo para movê-la uma posição, ou para a lista acima ou abaixo quando chegar ao início ou ao fim. Pressione Esquerda ou Direita para passar para a lista ao lado. Pressione Espaço ou Enter para soltá-la, ou Esc para cancelar.",
   "drag_picked_up": "Você pegou {title}, posição {position} de {count} na lista {list}.",
   "drag_moved": "{title} agora está na posição {position} de {count} na lista {list}.",
   "drag_dropped": "Você soltou {title} na posição {position} de {count} na lista {list}.",
