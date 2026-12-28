@@ -6,6 +6,7 @@
   "storage_unavailable": "Não dá para salvar suas tarefas neste navegador. Verifique se os dados do site estão permitidos e recarregue a página.",
   "storage_notice": "Salvo apenas neste navegador · Funciona offline.",
   "install_app": "Instalar app",
+  "github_link": "Veja este projeto no GitHub",
   "inbox_title": "Caixa de entrada",
   "inbox_first_move_hint": "Arraste uma tarefa para um Quadrante. Em telas sensíveis ao toque, mantenha pressionado.",
   "quick_add_label": "Adicionar uma tarefa",

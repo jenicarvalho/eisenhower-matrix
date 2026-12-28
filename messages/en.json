@@ -6,6 +6,7 @@
   "storage_unavailable": "Your tasks can't be saved in this browser. Check that site data is allowed and reload.",
   "storage_notice": "Saved only in this browser · Works offline.",
   "install_app": "Install app",
+  "github_link": "See this project on GitHub",
   "inbox_title": "Inbox",
   "inbox_first_move_hint": "Drag a task into a Quadrant. On touch, press and hold.",
   "quick_add_label": "Add a task",

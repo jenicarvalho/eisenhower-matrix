@@ -1909,6 +1909,34 @@ describe("Storage failure", () => {
   });
 });
 
+describe("GitHub link", () => {
+  const REPO_URL = "https://github.com/jenicarvalho/eisenhower-matrix";
+
+  it("links to the project's repository from the footer, in a new tab", async () => {
+    await renderApp();
+
+    const link = within(screen.getByRole("contentinfo")).getByRole("link", {
+      name: "See this project on GitHub",
+    });
+    expect(link).toHaveAttribute("href", REPO_URL);
+    expect(link).toHaveAttribute("target", "_blank");
+    expect(link).toHaveAttribute("rel", "noopener noreferrer");
+  });
+
+  it("translates the link with the language", async () => {
+    const { user } = await renderApp();
+
+    await user.selectOptions(
+      screen.getByRole("combobox", { name: "Language" }),
+      "Português (Brasil)",
+    );
+
+    expect(
+      await screen.findByRole("link", { name: "Veja este projeto no GitHub" }),
+    ).toHaveAttribute("href", REPO_URL);
+  });
+});
+
 describe("Storage notice and Install", () => {
   /**
    * The browser offering installation, a system boundary. Shaped like Chromium's
