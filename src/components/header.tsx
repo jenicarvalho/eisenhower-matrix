@@ -1,6 +1,7 @@
 import { ListChecks } from "lucide-react";
 import { type RefObject, useEffect, useRef, useState } from "react";
 import { ArchivePanel } from "@/components/archive-panel";
+import { HelpDialog } from "@/components/help-dialog";
 import { LanguageSelect } from "@/components/locale";
 import { ThemeToggle } from "@/components/theme";
 import { Button } from "@/components/ui/button";
@@ -40,6 +41,7 @@ export function Header() {
             <ArchivePanel />
             <LanguageSelect />
             <ThemeToggle />
+            <HelpDialog />
           </div>
         </div>
       </div>
