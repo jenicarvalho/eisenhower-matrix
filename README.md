@@ -120,9 +120,9 @@ Every slice is merged and live:
 - Arrow keys follow the on-screen layout when moving a Task ([#24](https://github.com/jenicarvalho/eisenhower-matrix/issues/24))
 - Italian (it) ([#33](https://github.com/jenicarvalho/eisenhower-matrix/issues/33))
 
-**Known issues:**
+**Fixed:**
 
-- Closing the Edit dialog loses focus instead of returning it to the Task card ([#37](https://github.com/jenicarvalho/eisenhower-matrix/issues/37))
+- Closing a dialog returns focus to the Task card instead of losing it ([#37](https://github.com/jenicarvalho/eisenhower-matrix/issues/37))
 
 ## Contributing
 
