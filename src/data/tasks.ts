@@ -1,5 +1,6 @@
 import { eq, isNull, useLiveQuery } from "@tanstack/react-db";
 import { generateKeyBetween } from "fractional-indexing";
+import type { EntryDetails } from "./entry-rules";
 import { useStore } from "./provider";
 import type { Location, Task } from "./types";
 
@@ -67,7 +68,7 @@ export function useTaskActions() {
   function moveTask(
     id: string,
     to: { location: Location; after: string | null; before: string | null },
-    details: Pick<TaskDetails, "dueDate" | "delegatedTo"> = {},
+    details: Partial<EntryDetails> = {},
   ) {
     const current = tasks.get(id);
     if (!current) return;

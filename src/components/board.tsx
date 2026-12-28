@@ -29,7 +29,7 @@ import { OpenTaskContext, TaskCard } from "@/components/task-list";
 import {
   type EntryRequirement,
   type Location,
-  missingForEntry,
+  promptForEntry,
   type Task,
   useTaskActions,
   useTasks,
@@ -247,14 +247,9 @@ export function Board() {
       after: spot.others[spot.index - 1]?.id ?? null,
       before: spot.others[spot.index]?.id ?? null,
     };
-    // Entering a Quadrant that needs a detail the Task lacks: ask first, and keep showing
-    // the Task where it was dropped meanwhile. Delegate always asks, pre-filled.
-    const need =
-      spot.location === task.location
-        ? null
-        : spot.location === "delegate"
-          ? "delegatedTo"
-          : missingForEntry(spot.location, task);
+    // Entering a Quadrant that asks for a detail first: keep showing the Task where it was
+    // dropped while the prompt is open.
+    const need = promptForEntry(task.location, spot.location, task);
     if (need) setPending({ task, lists: current.lists, to, need });
     else moveTask(task.id, to);
   }

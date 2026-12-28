@@ -176,6 +176,7 @@ export function TaskCard({
   detailsId?: string;
 }) {
   const overdue = isOverdue(task);
+  const dueDate = task.dueDate && formatDueDate(task.dueDate);
   return (
     <div
       className={cn(
@@ -193,22 +194,20 @@ export function TaskCard({
           {task.title}
         </span>
         <div id={detailsId} className="flex flex-wrap items-center gap-x-3 gap-y-1 empty:hidden">
-          {task.dueDate && (
+          {dueDate && (
             <span
               className={cn(
-                "inline-flex items-center gap-1 text-[13px] text-muted-foreground",
-                overdue && "text-destructive",
+                "inline-flex items-center gap-1 text-[13px]",
+                overdue ? "text-destructive" : "text-muted-foreground",
               )}
             >
               <CalendarDays aria-hidden strokeWidth={1.5} className="size-3.5" />
               <span className="sr-only">
                 {overdue
-                  ? m.task_overdue_since({ date: formatDueDate(task.dueDate) })
-                  : m.task_due_on({ date: formatDueDate(task.dueDate) })}
+                  ? m.task_overdue_since({ date: dueDate })
+                  : m.task_due_on({ date: dueDate })}
               </span>
-              <span aria-hidden className={cn(overdue && "text-destructive")}>
-                {formatDueDate(task.dueDate)}
-              </span>
+              <span aria-hidden>{dueDate}</span>
             </span>
           )}
           {/* Kept after leaving Delegate, but only shown there. */}

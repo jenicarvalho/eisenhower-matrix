@@ -9,7 +9,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { useEntryCheck } from "@/components/use-entry-check";
-import type { EntryRequirement, Task, TaskDetails } from "@/data";
+import type { EntryDetails, EntryRequirement, Task } from "@/data";
 import { m } from "@/paraglide/messages.js";
 
 const PROMPTS = {
@@ -34,7 +34,7 @@ export function EntryPrompt({
 }: {
   task: Task | null;
   need: EntryRequirement | null;
-  onConfirm: (details: Pick<TaskDetails, "dueDate" | "delegatedTo">) => void;
+  onConfirm: (details: Partial<EntryDetails>) => void;
   onCancel: () => void;
 }) {
   const prompt = need && PROMPTS[need];
@@ -60,7 +60,7 @@ function EntryForm({
 }: {
   task: Task;
   need: EntryRequirement;
-  onConfirm: (details: Pick<TaskDetails, "dueDate" | "delegatedTo">) => void;
+  onConfirm: (details: Partial<EntryDetails>) => void;
 }) {
   const [value, setValue] = useState((need === "dueDate" ? task.dueDate : task.delegatedTo) ?? "");
   const entry = useEntryCheck();

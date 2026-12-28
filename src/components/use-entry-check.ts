@@ -1,6 +1,12 @@
 import { useRef, useState } from "react";
-import { REQUIRED_MESSAGES } from "@/components/field";
-import { type EntryRequirement, type Location, missingForEntry, type Task } from "@/data";
+import { type EntryDetails, type EntryRequirement, type Location, missingForEntry } from "@/data";
+import { m } from "@/paraglide/messages.js";
+
+/** The message for a missing entry requirement. */
+const REQUIRED_MESSAGES = {
+  dueDate: m.due_date_required,
+  delegatedTo: m.delegated_to_required,
+} as const;
 
 /**
  * Enforces the Quadrant entry rules in a form: `check` reports whether the details may enter
@@ -11,7 +17,7 @@ export function useEntryCheck() {
   const dueDateRef = useRef<HTMLInputElement>(null);
   const delegatedToRef = useRef<HTMLInputElement>(null);
 
-  function check(location: Location, details: Pick<Task, "dueDate" | "delegatedTo">) {
+  function check(location: Location, details: EntryDetails) {
     const need = missingForEntry(location, details);
     setMissing(need);
     if (need === "dueDate") dueDateRef.current?.focus();

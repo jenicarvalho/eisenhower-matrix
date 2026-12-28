@@ -102,9 +102,3 @@ export function DelegatedToField({
     </Field>
   );
 }
-
-/** The message for a missing entry requirement (see `missingForEntry`). */
-export const REQUIRED_MESSAGES = {
-  dueDate: m.due_date_required,
-  delegatedTo: m.delegated_to_required,
-} as const;

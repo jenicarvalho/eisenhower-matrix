@@ -156,6 +156,11 @@ describe("Due-date badge", () => {
     vi.useRealTimers();
   });
 
+  /** The due-date badge showing `date` on a card: the date and its calendar icon. */
+  function dueBadge(card: HTMLElement, date: string) {
+    return within(card).getByText(date).parentElement;
+  }
+
   /** Fixes "today" (local time) without faking the timers user-event and waitFor rely on. */
   function setToday(date: string) {
     vi.useFakeTimers({ toFake: ["Date"] });
@@ -170,7 +175,7 @@ describe("Due-date badge", () => {
     const card = await taskCard("Renew passport");
     expect(within(card).getByText("Mar 15")).toBeVisible();
     expect(card).toHaveAccessibleDescription(/Due Mar 15/);
-    expect(within(card).getByText("Mar 15")).not.toHaveClass("text-destructive");
+    expect(dueBadge(card, "Mar 15")).not.toHaveClass("text-destructive");
   });
 
   it("turns red when the Task is Overdue, and stays in its Quadrant", async () => {
@@ -180,11 +185,11 @@ describe("Due-date badge", () => {
     await addTask(user, "Pay rent", { urgent: "Yes", important: "Yes", dueDate: "2027-03-01" });
 
     const overdue = await taskCard("File taxes");
-    expect(within(overdue).getByText("Feb 28")).toHaveClass("text-destructive");
+    expect(dueBadge(overdue, "Feb 28")).toHaveClass("text-destructive");
     expect(overdue).toHaveAccessibleDescription(/Overdue since Feb 28/);
     // Due today is not Overdue yet.
     const today = await taskCard("Pay rent");
-    expect(within(today).getByText("Mar 1")).not.toHaveClass("text-destructive");
+    expect(dueBadge(today, "Mar 1")).not.toHaveClass("text-destructive");
     expect(taskTitles(quadrant("Do"))).toEqual(["Pay rent", "File taxes"]);
   });
 
@@ -609,8 +614,8 @@ describe("Quadrant entry rules when dropping", () => {
     await dragWithKeyboard(user, "Book the venue", "[ArrowRight][ArrowDown]");
     prompt = await screen.findByRole("dialog", { name: "Who is it delegated to?" });
     await answerDelegatePrompt(user, "Ann");
+    expect(await within(quadrant("Delegate")).findByText("Ann")).toBeVisible();
     expect(taskTitles(quadrant("Delegate"))).toEqual(["Book the venue"]);
-    expect(within(quadrant("Delegate")).getByText("Ann")).toBeVisible();
   });
 
   it('keeps "Delegated to" hidden after leaving Delegate, and pre-fills it on the way back', async () => {
