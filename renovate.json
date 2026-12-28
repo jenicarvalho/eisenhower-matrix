@@ -4,7 +4,9 @@
   "timezone": "America/Sao_Paulo",
   "schedule": ["before 6am on monday"],
   "labels": ["dependencies"],
-  "dependencyDashboard": true,
+  "dependencyDashboard": {
+    "enabled": true
+  },
   "automerge": false,
   "minimumReleaseAge": "3 days",
   "lockFileMaintenance": {
