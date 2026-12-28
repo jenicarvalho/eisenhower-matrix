@@ -1130,6 +1130,100 @@ describe("Layout", () => {
   });
 });
 
+describe("How to use", () => {
+  function helpButton() {
+    return screen.getByRole("button", { name: "How to use" });
+  }
+
+  it("opens from the header's help button and explains mouse, touch and keyboard", async () => {
+    const { user } = await renderApp();
+
+    await user.click(helpButton());
+
+    const dialog = await screen.findByRole("dialog", { name: "How to use" });
+    for (const section of ["Mouse", "Touch", "Keyboard"]) {
+      expect(within(dialog).getByRole("heading", { name: section })).toBeVisible();
+    }
+    expect(dialog).toHaveTextContent(/drag a task between the Inbox and the Quadrants/i);
+    expect(dialog).toHaveTextContent(/press and hold a task to pick it up/i);
+    expect(dialog).toHaveTextContent(/a quick swipe scrolls/i);
+    expect(dialog).toHaveTextContent(/Pick up the task/);
+    expect(dialog).toHaveTextContent(
+      /Move it one place, or into the list above or below at either end/,
+    );
+    expect(dialog).toHaveTextContent(/Move it to the list beside it/);
+    expect(dialog).toHaveTextContent(/Cancel the move/);
+    expect(dialog).toHaveTextContent(/In the quick-add field, open the New task dialog/);
+    // Keys are shown as key caps.
+    for (const key of ["Tab", "Space", "Up", "Down", "Left", "Right", "Enter", "Esc"]) {
+      expect(within(dialog).getAllByText(key, { selector: "kbd" }).length).toBeGreaterThan(0);
+    }
+  });
+
+  it("opens with ?, and hands focus back to where it was when closed with Esc", async () => {
+    const { user } = await renderApp();
+    await addTask(user, "Water the plants");
+    const card = await taskCard("Water the plants");
+    card.focus();
+
+    await user.keyboard("?");
+    const dialog = await screen.findByRole("dialog", { name: "How to use" });
+    expect(dialog).toContainElement(document.activeElement as HTMLElement);
+
+    await user.keyboard("[Escape]");
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    await waitFor(() => expect(card).toHaveFocus());
+  });
+
+  it("hands focus back to the help button when closed with its close button", async () => {
+    const { user } = await renderApp();
+
+    await user.click(helpButton());
+    const dialog = await screen.findByRole("dialog", { name: "How to use" });
+    await user.click(within(dialog).getByRole("button", { name: "Close" }));
+
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    await waitFor(() => expect(helpButton()).toHaveFocus());
+  });
+
+  it("ignores ? while typing in the quick-add field or inside the creation dialog", async () => {
+    const { user } = await renderApp();
+    const field = screen.getByRole("textbox", { name: "Add a task" });
+
+    await user.type(field, "Why?");
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(field).toHaveValue("Why?");
+
+    await user.keyboard("{Enter}");
+    const creation = await screen.findByRole("dialog", { name: "New task" });
+    // Focus on a control inside the dialog that isn't a text field.
+    await answer(user, creation, "Urgent?", "Yes");
+    await user.keyboard("?");
+    expect(screen.getAllByRole("dialog")).toEqual([creation]);
+  });
+
+  it("opens with ? from a Task's checkbox, which isn't a text field", async () => {
+    const { user } = await renderApp();
+    await addTask(user, "Water the plants");
+    completeToggle("Water the plants").focus();
+
+    await user.keyboard("?");
+    expect(await screen.findByRole("dialog", { name: "How to use" })).toBeVisible();
+  });
+
+  it("ignores ? while a Task is being moved with the keyboard", async () => {
+    const { user } = await renderApp();
+    await addTask(user, "Water the plants");
+    const card = await taskCard("Water the plants");
+    card.focus();
+
+    await user.keyboard("[Space]");
+    await user.keyboard("?");
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    await user.keyboard("[Escape]");
+  });
+});
+
 describe("Theme", () => {
   const html = document.documentElement;
 
@@ -1282,6 +1376,22 @@ describe("Language", () => {
     expect(screen.getByRole("status")).toHaveTextContent(
       "Moving Water the plants was cancelled. It is back in Inbox.",
     );
+  });
+
+  it("shows the How to use dialog in Portuguese", async () => {
+    vi.spyOn(navigator, "language", "get").mockReturnValue("pt-BR");
+    const { user } = await renderApp();
+
+    await user.click(screen.getByRole("button", { name: "Como usar" }));
+
+    const dialog = await screen.findByRole("dialog", { name: "Como usar" });
+    for (const section of ["Mouse", "Toque", "Teclado"]) {
+      expect(within(dialog).getByRole("heading", { name: section })).toBeVisible();
+    }
+    expect(dialog).toHaveTextContent(/Toque e segure uma tarefa para pegá-la/);
+    expect(dialog).toHaveTextContent(/No campo Adicionar uma tarefa, abra a janela Nova tarefa/);
+    expect(within(dialog).getAllByText("Espaço", { selector: "kbd" }).length).toBeGreaterThan(0);
+    expect(within(dialog).getByRole("button", { name: "Fechar" })).toBeVisible();
   });
 
   it("announces drags in Portuguese", async () => {
