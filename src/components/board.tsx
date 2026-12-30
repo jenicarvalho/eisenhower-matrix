@@ -30,7 +30,9 @@ import { Matrix } from "@/components/matrix";
 import { OpenTaskContext, TaskCard } from "@/components/task-list";
 import {
   type EntryRequirement,
+  isSortedByDate,
   type Location,
+  positionIn,
   promptForEntry,
   type Task,
   useTaskActions,
@@ -57,14 +59,21 @@ function locate(lists: Lists, id: UniqueIdentifier): Location | null {
 /**
  * Where the dragged Task lands if it is dropped over `overId` now, and the other
  * Tasks of that list in order. Over a Task of its own list, it takes that Task's
- * place, as the sortable list shows it; over a list, it goes to the end.
+ * place, as the sortable list shows it; over a list, it goes to the end. A list
+ * sorted by date keeps the Task where it is in it, or else puts it at its date.
  */
-function landing(lists: Lists, activeId: UniqueIdentifier, overId: UniqueIdentifier) {
+function landing(lists: Lists, task: Task, overId: UniqueIdentifier) {
   const location = locate(lists, overId);
   if (!location) return null;
   const list = lists[location];
-  const others = list.filter((task) => task.id !== activeId);
-  const index = isLocation(overId) ? others.length : list.findIndex((task) => task.id === overId);
+  const others = list.filter((other) => other.id !== task.id);
+  const at = (id: UniqueIdentifier) => list.findIndex((other) => other.id === id);
+  let index: number;
+  if (isSortedByDate(location)) {
+    index = others.length < list.length ? at(task.id) : positionIn(location, others, task);
+  } else {
+    index = isLocation(overId) ? others.length : at(overId);
+  }
   return { location, index, others };
 }
 
@@ -131,7 +140,8 @@ function ranksBefore(a: Rank, b: Rank) {
 
 /**
  * The spot an arrow key moves to. Up and Down step one position and, at either end,
- * flow into the list above (at its end) or below (at its start). Left and Right jump
+ * flow into the list above (at its end) or below (at its start). In a list sorted by
+ * date, they go straight to the list above or below. Left and Right jump
  * to the list beside it, at the same position or the end of that list.
  */
 function step(
@@ -141,10 +151,13 @@ function step(
   lists: Lists,
   boxes: Map<Location, Box>,
 ): Spot | null {
-  if (code === KeyboardCode.Down && from.index < count - 1) {
-    return { ...from, index: from.index + 1 };
+  // A list sorted by date has no positions to step through: its date places the Task.
+  if (!isSortedByDate(from.location)) {
+    if (code === KeyboardCode.Down && from.index < count - 1) {
+      return { ...from, index: from.index + 1 };
+    }
+    if (code === KeyboardCode.Up && from.index > 0) return { ...from, index: from.index - 1 };
   }
-  if (code === KeyboardCode.Up && from.index > 0) return { ...from, index: from.index - 1 };
   const location = neighbor(code, from.location, boxes);
   if (!location) return null;
   const length = lists[location].length;
@@ -221,7 +234,7 @@ export function Board() {
   const moveWithKeyboard: KeyboardCoordinateGetter = (event, { context, currentCoordinates }) => {
     const current = dragRef.current;
     const over = keyboardOverRef.current;
-    const from = current && over != null && landing(current.lists, current.task.id, over);
+    const from = current && over != null && landing(current.lists, current.task, over);
     if (!from) return undefined;
     const boxes = listBoxes(context.droppableRects);
     const to = step(event.code, from, from.others.length + 1, current.lists, boxes);
@@ -281,11 +294,13 @@ export function Board() {
     // Within one list, the sortable list shifts the Tasks on its own.
     if (!from || !to || from === to) return;
 
-    const spot = landing(current.lists, active.id, over.id);
+    const spot = landing(current.lists, current.task, over.id);
     if (!spot) return;
     const target = current.lists[to];
     const translated = active.rect.current.translated;
+    // A list sorted by date has already placed the Task at its date.
     const draggedPastMidpoint =
+      !isSortedByDate(to) &&
       keyboardOverRef.current == null &&
       !isLocation(over.id) &&
       translated &&
@@ -303,19 +318,21 @@ export function Board() {
     if (keyboardOverRef.current != null) keyboardOverRef.current = active.id;
   }
 
-  function handleDragEnd({ active, over }: DragEndEvent) {
+  function handleDragEnd({ over }: DragEndEvent) {
     const current = dragRef.current;
     setDrag(null);
     setMoveStatus(null);
     keyboardOverRef.current = null;
     if (!current || !over) return;
-    const spot = landing(current.lists, active.id, over.id);
+    const { task } = current;
+    const spot = landing(current.lists, task, over.id);
     if (!spot) return;
 
-    const { task } = current;
+    // Within a list sorted by date, there is no other place to drop the Task in.
     const unmoved =
       spot.location === task.location &&
-      live[task.location].findIndex((candidate) => candidate.id === task.id) === spot.index;
+      (isSortedByDate(spot.location) ||
+        live[task.location].findIndex((candidate) => candidate.id === task.id) === spot.index);
     if (unmoved) return;
     const to = {
       location: spot.location,
@@ -342,13 +359,9 @@ export function Board() {
    * Where the dragged Task lands if it is dropped over `overId` now. With `onlyIfMoved`,
    * nothing when that is where it was last announced.
    */
-  function placeFor(
-    activeId: UniqueIdentifier,
-    overId: UniqueIdentifier,
-    { onlyIfMoved = false } = {},
-  ): Place | undefined {
+  function placeFor(overId: UniqueIdentifier, { onlyIfMoved = false } = {}): Place | undefined {
     const current = dragRef.current;
-    const spot = current && landing(current.lists, activeId, overId);
+    const spot = current && landing(current.lists, current.task, overId);
     if (!spot) return undefined;
     const position = `${spot.location}:${spot.index}`;
     if (onlyIfMoved && position === announcedRef.current) return undefined;
@@ -376,14 +389,12 @@ export function Board() {
   }
 
   const announcements: Announcements = {
-    onDragStart: ({ active }) =>
-      describe(m.drag_picked_up, showOnScreen(placeFor(active.id, active.id))),
-    onDragOver: ({ active, over }) =>
+    onDragStart: ({ active }) => describe(m.drag_picked_up, showOnScreen(placeFor(active.id))),
+    onDragOver: ({ over }) =>
       over
-        ? describe(m.drag_moved, showOnScreen(placeFor(active.id, over.id, { onlyIfMoved: true })))
+        ? describe(m.drag_moved, showOnScreen(placeFor(over.id, { onlyIfMoved: true })))
         : undefined,
-    onDragEnd: ({ active, over }) =>
-      over ? describe(m.drag_dropped, placeFor(active.id, over.id)) : undefined,
+    onDragEnd: ({ over }) => (over ? describe(m.drag_dropped, placeFor(over.id)) : undefined),
     onDragCancel: () => {
       const task = dragRef.current?.task;
       return task

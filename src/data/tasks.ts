@@ -5,17 +5,36 @@ import { usePreferenceActions } from "./preferences";
 import { useStore } from "./provider";
 import type { Location, Quadrant, Task } from "./types";
 
-/** Unarchived Tasks in a Location: uncompleted first, then by manual order. */
+/**
+ * Whether a Location lists its Tasks by due date rather than in manual order. Only Schedule
+ * does: every Task there has a date, so the date says what comes first.
+ */
+export function isSortedByDate(location: Location): boolean {
+  return location === "schedule";
+}
+
+/**
+ * Unarchived Tasks in a Location: uncompleted first, then by manual order. Schedule sorts
+ * by due date before that, nearest first, so manual order only breaks ties there.
+ */
 export function useTasks(location: Location): Task[] {
   const { tasks } = useStore();
-  const { data } = useLiveQuery((q) =>
-    q
+  const { data } = useLiveQuery((q) => {
+    let query = q
       .from({ task: tasks })
       .where(({ task }) => eq(task.location, location))
       .where(({ task }) => isNull(task.archivedAt))
-      .orderBy(({ task }) => task.completed, "asc")
-      .orderBy(({ task }) => task.order, { direction: "asc", stringSort: "lexical" }),
-  );
+      .orderBy(({ task }) => task.completed, "asc");
+    if (isSortedByDate(location)) {
+      // Date-only ISO strings sort chronologically.
+      query = query.orderBy(({ task }) => task.dueDate, {
+        direction: "asc",
+        nulls: "last",
+        stringSort: "lexical",
+      });
+    }
+    return query.orderBy(({ task }) => task.order, { direction: "asc", stringSort: "lexical" });
+  });
   return data;
 }
 
@@ -91,6 +110,7 @@ export function useTaskActions() {
    * just below (`before`) the drop position; null means the top or the bottom.
    * Open and completed Tasks sort apart, so a drop on the other group's side lands at the
    * nearest edge of the Task's own group.
+   * A list sorted by date ignores the neighbors and places the Task by its due date.
    * Only the moved Task's record is rewritten: its neighbors keep their order. `details`
    * are written with the move, for what the target Quadrant requires (see `missingForEntry`).
    */
@@ -101,22 +121,30 @@ export function useTaskActions() {
   ) {
     const current = tasks.get(id);
     if (!current) return;
+    // A list sorted by date places the Task by its date, wherever it was dropped. Ahead of
+    // the others, so it comes first among Tasks due the same day, as `positionIn` expects.
+    const order = isSortedByDate(to.location)
+      ? generateKeyBetween(null, firstOrder(tasks.toArray, to.location))
+      : orderBetween(current, to);
+    // Every write sends the full record (see the spec's data module notes).
+    const next: Task = { ...current, ...details, location: to.location, order };
+    tasks.update(id, (draft) => Object.assign(draft, next));
+    // The user knows how to move Tasks now, so the Inbox stops hinting how.
+    markTaskMoved();
+  }
+
+  /** The order for a Task dropped between two Tasks of a list in manual order. */
+  function orderBetween(
+    current: Task,
+    to: { location: Location; after: string | null; before: string | null },
+  ) {
     const [above, below] = neighborsInGroup(
-      asRendered(tasks.toArray, to.location).filter((task) => task.id !== id),
+      asRendered(tasks.toArray, to.location).filter((task) => task.id !== current.id),
       current.completed,
       to.after ? tasks.get(to.after) : undefined,
       to.before ? tasks.get(to.before) : undefined,
     );
-    // Every write sends the full record (see the spec's data module notes).
-    const next: Task = {
-      ...current,
-      ...details,
-      location: to.location,
-      order: generateKeyBetween(above?.order ?? null, below?.order ?? null),
-    };
-    tasks.update(id, (draft) => Object.assign(draft, next));
-    // The user knows how to move Tasks now, so the Inbox stops hinting how.
-    markTaskMoved();
+    return generateKeyBetween(above?.order ?? null, below?.order ?? null);
   }
 
   /** Changes a Task's details. A blank title is ignored and keeps the old one. */
@@ -219,14 +247,46 @@ function unarchivedIn(all: Task[], location: Location): Task[] {
   return all.filter((task) => task.location === location && task.archivedAt === null);
 }
 
-/** The unarchived Tasks of a Location as they render: open first, then by order. */
+/** The unarchived Tasks of a Location as they render (see `useTasks`). */
 function asRendered(all: Task[], location: Location): Task[] {
-  // The same order as `useTasks`, for actions that work out positions outside a live query.
-  return unarchivedIn(all, location).sort(
-    (a, b) =>
-      Number(a.completed) - Number(b.completed) ||
-      (a.order < b.order ? -1 : a.order > b.order ? 1 : 0),
+  return unarchivedIn(all, location).sort((a, b) => compareRendered(location, a, b));
+}
+
+/**
+ * How two Tasks of a Location compare as they render: the same order as `useTasks`, for
+ * code that works out positions outside a live query.
+ */
+function compareRendered(location: Location, a: Task, b: Task): number {
+  return (
+    Number(a.completed) - Number(b.completed) ||
+    (isSortedByDate(location) ? compareDueDates(a.dueDate, b.dueDate) : 0) ||
+    compareStrings(a.order, b.order)
   );
+}
+
+/** Earlier dates first, and no date last. */
+function compareDueDates(a: string | null, b: string | null): number {
+  if (a === b) return 0;
+  if (a === null) return 1;
+  if (b === null) return -1;
+  // Date-only ISO strings sort chronologically.
+  return compareStrings(a, b);
+}
+
+function compareStrings(a: string, b: string): number {
+  return a < b ? -1 : a > b ? 1 : 0;
+}
+
+/**
+ * Where `task` lands among `others` (a list sorted by date, as rendered, without it) when
+ * it moves there. Coming from another list, it goes first among Tasks due the same day, as
+ * `moveTask` places it; back in its own list, it returns to where it was.
+ */
+export function positionIn(location: Location, others: Task[], task: Task): number {
+  // An empty order sorts before any fractional index.
+  const arriving = task.location === location ? task : { ...task, order: "" };
+  const index = others.findIndex((other) => compareRendered(location, arriving, other) < 0);
+  return index === -1 ? others.length : index;
 }
 
 /**

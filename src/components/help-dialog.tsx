@@ -84,6 +84,7 @@ export function HelpDialog() {
             <KeyRow keys={[m.key_enter()]}>{m.help_key_quick_add()}</KeyRow>
           </dl>
         </Section>
+        <p className="text-[15px] text-muted-foreground leading-snug">{m.help_schedule_order()}</p>
       </DialogContent>
     </Dialog>
   );

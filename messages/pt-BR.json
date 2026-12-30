@@ -113,6 +113,7 @@
   "help_key_drop": "Solte-a.",
   "help_key_cancel": "Cancele a movimentação.",
   "help_key_quick_add": "No campo Adicionar uma tarefa, abra a janela Nova tarefa.",
+  "help_schedule_order": "Agendar lista as tarefas pela data de vencimento, da mais próxima à mais distante, então elas não podem ser reordenadas ali.",
   "key_tab": "Tab",
   "key_space": "Espaço",
   "key_enter": "Enter",

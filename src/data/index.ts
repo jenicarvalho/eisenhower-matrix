@@ -11,6 +11,8 @@ export { isOverdue } from "./overdue";
 export { usePreferenceActions, usePreferences } from "./preferences";
 export { DataProvider } from "./provider";
 export {
+  isSortedByDate,
+  positionIn,
   type TaskDetails,
   useArchivedTasks,
   useCompletedCount,

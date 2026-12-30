@@ -1,4 +1,9 @@
-import { SortableContext, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable";
+import {
+  SortableContext,
+  type SortingStrategy,
+  useSortable,
+  verticalListSortingStrategy,
+} from "@dnd-kit/sortable";
 import { CalendarDays, Check, Ellipsis, Trash2, UserRound } from "lucide-react";
 import {
   createContext,
@@ -17,13 +22,19 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { isOverdue, type Location, type Task, useTaskActions } from "@/data";
+import { isOverdue, isSortedByDate, type Location, type Task, useTaskActions } from "@/data";
 import { formatDueDate } from "@/lib/dates";
 import { cn } from "@/lib/utils";
 import { m } from "@/paraglide/messages.js";
 
 /** Opens a Task's edit dialog. Provided by the Board, which hosts the dialog. */
 export const OpenTaskContext = createContext<(task: Task) => void>(() => {});
+
+/**
+ * Keeps every card in place while a Task is dragged over the list, for a list sorted by
+ * date: the dragged Task's date decides where it goes, not the pointer.
+ */
+const inPlace: SortingStrategy = () => null;
 
 /**
  * A sortable list of Tasks. Its card (the Inbox or a Quadrant) is the drop target
@@ -41,7 +52,11 @@ export function TaskList({
   const ids = tasks.map((task) => task.id);
 
   return (
-    <SortableContext id={location} items={ids} strategy={verticalListSortingStrategy}>
+    <SortableContext
+      id={location}
+      items={ids}
+      strategy={isSortedByDate(location) ? inPlace : verticalListSortingStrategy}
+    >
       <div className="flex min-h-14 flex-1 flex-col">
         {tasks.length === 0 ? (
           emptyHint && (

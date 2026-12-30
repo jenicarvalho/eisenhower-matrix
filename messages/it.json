@@ -113,6 +113,7 @@
   "help_key_drop": "Rilasciala.",
   "help_key_cancel": "Annulla lo spostamento.",
   "help_key_quick_add": "Nel campo Aggiungi un'attività, apri la finestra Nuova attività.",
+  "help_schedule_order": "Pianifica elenca le attività per scadenza, dalla più vicina, quindi lì non si possono riordinare.",
   "key_tab": "Tab",
   "key_space": "Spazio",
   "key_enter": "Invio",

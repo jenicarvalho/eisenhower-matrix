@@ -112,6 +112,7 @@
   "help_key_drop": "Drop it.",
   "help_key_cancel": "Cancel the move.",
   "help_key_quick_add": "In the quick-add field, open the New task dialog.",
+  "help_schedule_order": "Schedule lists its tasks by due date, nearest first, so they can't be reordered there.",
   "key_tab": "Tab",
   "key_space": "Space",
   "key_enter": "Enter",
