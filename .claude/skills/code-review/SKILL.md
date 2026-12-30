@@ -10,7 +10,7 @@ Two-axis review of the changes since a fixed point the user supplies:
 
 Both axes run as **parallel sub-agents** so they don't pollute each other's context, then this skill aggregates their findings. Start every sub-agent with a fresh context window.
 
-The issue tracker should have been provided to you. If not, read `docs/agents/issue-tracker.md` (and `docs/agents/domain.md`); if missing, tell the user the repo has no issue tracker configured.
+The issue tracker should have been provided to you. If not, read `docs/agents/issue-tracker.md`; if missing, tell the user the repo has no issue tracker configured.
 
 ## Process
 
