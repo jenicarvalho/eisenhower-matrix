@@ -41,13 +41,13 @@ The screen has an **Inbox** for Tasks you have not classified yet, next to a 2×
 
 1. **Capture.** Type a title in the Inbox and press Enter. A small dialog lets you add a description and a due date.
 2. **Classify.** In the same dialog, answer **Urgent?** and **Important?** (Yes / No / Skip). A live preview shows where the Task will land ("Goes to Schedule"). With both answered, the Task goes straight to its Quadrant. If you skip either one, it waits in the Inbox.
-3. **Organize.** Drag Tasks between the Inbox and the Quadrants, or reorder them within a list. This works with a mouse, on touch screens (press and hold) and from the keyboard (Space to pick up, arrows to move, Space or Enter to drop, Esc to cancel). With the keyboard, Left and Right move the Task to the list in that direction on screen, and a status strip shows where it will land.
+3. **Organize.** Drag Tasks between the Inbox and the Quadrants, or reorder them within a list (except Schedule, which keeps its own order). This works with a mouse, on touch screens (press and hold) and from the keyboard (Space to pick up, arrows to move, Space or Enter to drop, Esc to cancel). With the keyboard, Left and Right move the Task to the list in that direction on screen, and a status strip shows where it will land.
 4. **Finish.** Tick a Task to complete it. Completed Tasks are struck through and sink to the bottom of their list. Archive them with **Clear completed**, then restore or permanently delete them from the **Archive** panel.
 
 Each Quadrant has its own behavior:
 
 - **Do** is a plain list.
-- **Schedule** asks for a date, so every scheduled Task has one.
+- **Schedule** asks for a date, so every scheduled Task has one, and lists its Tasks by that date: the nearest first, the most distant last.
 - **Delegate** asks who the Task was handed to and shows it on the card.
 - **Eliminate** has an **Archive all** button.
 

@@ -294,6 +294,183 @@ describe("Due-date badge", () => {
   });
 });
 
+describe("Schedule sorted by due date", () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  /** Adds a Task that resolves to Schedule (Urgent=No, Important=Yes) with this due date. */
+  function schedule(user: UserEvent, title: string, dueDate: string) {
+    return addTask(user, title, { urgent: "No", important: "Yes", dueDate });
+  }
+
+  it("lists the nearest due date first and the most distant last, Overdue on top", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2027-03-01T09:00:00"));
+    const { user } = await renderApp();
+    await schedule(user, "Plan the offsite", "2027-06-10");
+    await schedule(user, "Renew passport", "2027-02-20");
+    await schedule(user, "Book the dentist", "2027-03-15");
+    await within(quadrant("Schedule")).findByText("Book the dentist");
+
+    expect(taskTitles(quadrant("Schedule"))).toEqual([
+      "Renew passport",
+      "Book the dentist",
+      "Plan the offsite",
+    ]);
+    expect(await taskCard("Renew passport")).toHaveAccessibleDescription(/Overdue since Feb 20/);
+  });
+
+  it("leaves the other Quadrants in manual order, whatever their due dates", async () => {
+    const { user } = await renderApp();
+    await addTask(user, "Pay rent", { urgent: "Yes", important: "Yes", dueDate: "2027-03-01" });
+    await addTask(user, "Fix the leak", { urgent: "Yes", important: "Yes", dueDate: "2027-06-10" });
+    await within(quadrant("Do")).findByText("Fix the leak");
+
+    // Newest on top, though its date is the later one.
+    expect(taskTitles(quadrant("Do"))).toEqual(["Fix the leak", "Pay rent"]);
+  });
+
+  it("keeps the manual order for Tasks due the same day, newest on top", async () => {
+    const { user } = await renderApp();
+    await schedule(user, "Plan the offsite", "2027-06-10");
+    await schedule(user, "Book the venue", "2027-03-15");
+    await schedule(user, "Send invites", "2027-03-15");
+    await within(quadrant("Schedule")).findByText("Send invites");
+
+    expect(taskTitles(quadrant("Schedule"))).toEqual([
+      "Send invites",
+      "Book the venue",
+      "Plan the offsite",
+    ]);
+  });
+
+  it("keeps completed Tasks below the open ones, also by due date", async () => {
+    const { user } = await renderApp();
+    await schedule(user, "Plan the offsite", "2027-06-10");
+    await schedule(user, "Renew passport", "2027-02-20");
+    await schedule(user, "Book the dentist", "2027-03-15");
+    await schedule(user, "Buy a gift", "2027-04-01");
+    await within(quadrant("Schedule")).findByText("Buy a gift");
+
+    for (const title of ["Plan the offsite", "Renew passport"]) {
+      await user.click(completeToggle(title));
+    }
+
+    await waitFor(() =>
+      expect(taskTitles(quadrant("Schedule"))).toEqual([
+        "Book the dentist",
+        "Buy a gift",
+        "Renew passport",
+        "Plan the offsite",
+      ]),
+    );
+  });
+
+  it("moves a Task to its new place when its due date is edited", async () => {
+    const { user } = await renderApp();
+    await schedule(user, "Plan the offsite", "2027-06-10");
+    await schedule(user, "Book the dentist", "2027-03-15");
+    await within(quadrant("Schedule")).findByText("Book the dentist");
+
+    await user.click(await taskCard("Plan the offsite"));
+    const dialog = await screen.findByRole("dialog", { name: "Edit task" });
+    const dueDate = within(dialog).getByLabelText("Due date");
+    await user.clear(dueDate);
+    await user.type(dueDate, "2027-03-01");
+    await user.click(within(dialog).getByRole("button", { name: "Save" }));
+
+    await waitFor(() =>
+      expect(taskTitles(quadrant("Schedule"))).toEqual(["Plan the offsite", "Book the dentist"]),
+    );
+  });
+
+  it("drops a Task with a due date at its date's place, not where it was dropped", async () => {
+    const { user } = await renderApp();
+    await schedule(user, "Plan the offsite", "2027-06-10");
+    await schedule(user, "Book the dentist", "2027-03-15");
+    await addTask(user, "Buy a gift", { dueDate: "2027-04-01" });
+    await within(inbox()).findByText("Buy a gift");
+
+    await dragWithKeyboard(user, "Buy a gift", "[ArrowRight][ArrowRight]");
+
+    await waitFor(() =>
+      expect(taskTitles(quadrant("Schedule"))).toEqual([
+        "Book the dentist",
+        "Buy a gift",
+        "Plan the offsite",
+      ]),
+    );
+    expect(screen.getByRole("status")).toHaveTextContent(
+      "Buy a gift dropped at position 2 of 3 in Schedule.",
+    );
+  });
+
+  it("places a Task at its date once the date prompt is answered", async () => {
+    const { user } = await renderApp();
+    await schedule(user, "Plan the offsite", "2027-06-10");
+    await schedule(user, "Book the dentist", "2027-03-15");
+    await addTask(user, "Buy a gift");
+    await within(inbox()).findByText("Buy a gift");
+    const announcement = () => screen.getByRole("status");
+
+    // Without a date there is no place to name yet, on screen or out loud.
+    screen.getByRole("button", { name: "Buy a gift" }).focus();
+    await user.keyboard("[Space][ArrowRight][ArrowRight]");
+    expect(announcement()).toHaveTextContent("Buy a gift moved to Schedule.");
+    expect(screen.getByText("In Schedule")).toBeInTheDocument();
+    await user.keyboard("[Space]");
+    expect(announcement()).toHaveTextContent("Buy a gift dropped in Schedule.");
+    // As in `dragWithKeyboard`: let dnd-kit hand focus back before typing into the prompt.
+    await new Promise((resolve) => requestAnimationFrame(resolve));
+    const prompt = await screen.findByRole("dialog", { name: "When is it due?" });
+    await waitForOpeningFocus(within(prompt).getByLabelText("Due date"));
+    await user.type(within(prompt).getByLabelText("Due date"), "2027-04-01");
+    await user.click(within(prompt).getByRole("button", { name: "Move" }));
+
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    await waitFor(() =>
+      expect(taskTitles(quadrant("Schedule"))).toEqual([
+        "Book the dentist",
+        "Buy a gift",
+        "Plan the offsite",
+      ]),
+    );
+  });
+
+  it("can't reorder Tasks within Schedule: Up and Down leave it, and the Task keeps its place", async () => {
+    const { user } = await renderApp();
+    // Created in date order: by hand, the newest would be on top instead.
+    await schedule(user, "Book the dentist", "2027-03-15");
+    await schedule(user, "Plan the offsite", "2027-06-10");
+    await within(quadrant("Schedule")).findByText("Plan the offsite");
+    const announcement = () => screen.getByRole("status");
+
+    screen.getByRole("button", { name: "Book the dentist" }).focus();
+    await user.keyboard("[Space]");
+    expect(announcement()).toHaveTextContent(
+      "Picked up Book the dentist, position 1 of 2 in Schedule.",
+    );
+    await user.keyboard("[ArrowDown]");
+    expect(announcement()).toHaveTextContent(
+      "Book the dentist moved to position 1 of 1 in Eliminate.",
+    );
+    await user.keyboard("[ArrowUp]");
+    expect(announcement()).toHaveTextContent(
+      "Book the dentist moved to position 1 of 2 in Schedule.",
+    );
+    await user.keyboard("[Space]");
+    expect(announcement()).toHaveTextContent(
+      "Book the dentist dropped at position 1 of 2 in Schedule.",
+    );
+    expect(taskTitles(quadrant("Schedule"))).toEqual(["Book the dentist", "Plan the offsite"]);
+
+    await dragWithKeyboard(user, "Plan the offsite", "[ArrowDown]");
+    await waitFor(() => expect(taskTitles(quadrant("Eliminate"))).toEqual(["Plan the offsite"]));
+    expect(taskTitles(quadrant("Schedule"))).toEqual(["Book the dentist"]);
+  });
+});
+
 describe("Quadrant entry rules when creating", () => {
   it("asks for a due date before saving a Task that resolves to Schedule", async () => {
     const { user } = await renderApp();
@@ -1095,10 +1272,10 @@ describe("Arrow keys follow the on-screen layout", () => {
     await user.keyboard("[Space][ArrowRight]");
     expect(announced()).toHaveTextContent("Book flights moved to position 1 of 1 in Do.");
     await user.keyboard("[ArrowRight]");
-    expect(announced()).toHaveTextContent("Book flights moved to position 1 of 1 in Schedule.");
+    expect(announced()).toHaveTextContent("Book flights moved to Schedule.");
     // Nothing is to the right of Schedule.
     await user.keyboard("[ArrowRight]");
-    expect(announced()).toHaveTextContent("Book flights moved to position 1 of 1 in Schedule.");
+    expect(announced()).toHaveTextContent("Book flights moved to Schedule.");
     await user.keyboard("[ArrowLeft][ArrowDown]");
     expect(announced()).toHaveTextContent("Book flights moved to position 1 of 1 in Delegate.");
     await user.keyboard("[ArrowLeft]");
@@ -1125,24 +1302,25 @@ describe("Arrow keys follow the on-screen layout", () => {
   it("keeps the position across lists, clamped to the end of a shorter list", async () => {
     const { user } = await renderApp();
     await addTask(user, "Water the plants");
+    // Not Schedule: it places a Task by its due date, wherever it arrives.
     for (const title of ["Plan C", "Plan B", "Plan A"]) {
-      await addTask(user, title, { urgent: "No", important: "Yes", dueDate: "2027-03-15" });
+      await addTask(user, title, { urgent: "No", important: "No" });
     }
     for (const title of ["Third", "Second", "First"]) {
-      await addTask(user, title, { urgent: "Yes", important: "Yes" });
+      await addTask(user, title, { urgent: "Yes", important: "No", delegatedTo: "Ann" });
     }
-    await within(quadrant("Do")).findByText("First");
+    await within(quadrant("Delegate")).findByText("First");
 
-    // Second of three in Do lands second among the three in Schedule.
+    // Second of three in Delegate lands second among the three in Eliminate.
     screen.getByRole("button", { name: "Second" }).focus();
     await user.keyboard("[Space][ArrowRight]");
-    expect(announced()).toHaveTextContent("Second moved to position 2 of 4 in Schedule.");
+    expect(announced()).toHaveTextContent("Second moved to position 2 of 4 in Eliminate.");
     await cancelDrag(user, "Second");
 
     // Third of three lands at the end of the one-Task Inbox.
     await dragWithKeyboard(user, "Third", "[ArrowLeft]");
     await waitFor(() => expect(inboxTaskTitles()).toEqual(["Water the plants", "Third"]));
-    expect(taskTitles(quadrant("Do"))).toEqual(["First", "Second"]);
+    expect(taskTitles(quadrant("Delegate"))).toEqual(["First", "Second"]);
   });
 
   it("leaves Do at its foot for the start of Delegate, and goes nowhere below or above the Inbox column", async () => {
@@ -1178,7 +1356,7 @@ describe("Arrow keys follow the on-screen layout", () => {
     await user.keyboard("[ArrowDown]");
     expect(announced()).toHaveTextContent("Water the plants moved to position 1 of 1 in Do.");
     await user.keyboard("[ArrowRight]");
-    expect(announced()).toHaveTextContent("Water the plants moved to position 1 of 1 in Schedule.");
+    expect(announced()).toHaveTextContent("Water the plants moved to Schedule.");
     await user.keyboard("[ArrowUp]");
     expect(announced()).toHaveTextContent("Water the plants moved to position 1 of 1 in Inbox.");
     await cancelDrag(user, "Water the plants");
@@ -1197,7 +1375,7 @@ describe("Arrow keys follow the on-screen layout", () => {
     await user.keyboard("[ArrowRight][ArrowLeft]");
     expect(announced()).toHaveTextContent("Water the plants moved to position 1 of 2 in Do.");
     await user.keyboard("[ArrowDown][ArrowDown]");
-    expect(announced()).toHaveTextContent("Water the plants moved to position 1 of 1 in Schedule.");
+    expect(announced()).toHaveTextContent("Water the plants moved to Schedule.");
     await user.keyboard("[ArrowDown]");
     expect(announced()).toHaveTextContent("Water the plants moved to position 1 of 1 in Delegate.");
     await user.keyboard("[ArrowDown]");
@@ -1562,6 +1740,9 @@ describe("How to use", () => {
     expect(dialog).toHaveTextContent(/Move it to the list beside it/);
     expect(dialog).toHaveTextContent(/Cancel the move/);
     expect(dialog).toHaveTextContent(/In the quick-add field, open the New task dialog/);
+    expect(dialog).toHaveTextContent(
+      "Schedule lists its tasks by due date, nearest first, so they can't be reordered there.",
+    );
     // Keys are shown as key caps.
     for (const key of ["Tab", "Space", "Up", "Down", "Left", "Right", "Enter", "Esc"]) {
       expect(within(dialog).getAllByText(key, { selector: "kbd" }).length).toBeGreaterThan(0);
