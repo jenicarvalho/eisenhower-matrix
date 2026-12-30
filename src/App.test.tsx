@@ -318,6 +318,17 @@ describe("Schedule sorted by due date", () => {
       "Book the dentist",
       "Plan the offsite",
     ]);
+    expect(await taskCard("Renew passport")).toHaveAccessibleDescription(/Overdue since Feb 20/);
+  });
+
+  it("leaves the other Quadrants in manual order, whatever their due dates", async () => {
+    const { user } = await renderApp();
+    await addTask(user, "Pay rent", { urgent: "Yes", important: "Yes", dueDate: "2027-03-01" });
+    await addTask(user, "Fix the leak", { urgent: "Yes", important: "Yes", dueDate: "2027-06-10" });
+    await within(quadrant("Do")).findByText("Fix the leak");
+
+    // Newest on top, though its date is the later one.
+    expect(taskTitles(quadrant("Do"))).toEqual(["Fix the leak", "Pay rent"]);
   });
 
   it("keeps the manual order for Tasks due the same day, newest on top", async () => {
@@ -401,8 +412,17 @@ describe("Schedule sorted by due date", () => {
     await schedule(user, "Book the dentist", "2027-03-15");
     await addTask(user, "Buy a gift");
     await within(inbox()).findByText("Buy a gift");
+    const announcement = () => screen.getByRole("status");
 
-    await dragWithKeyboard(user, "Buy a gift", "[ArrowRight][ArrowRight]");
+    // Without a date there is no place to name yet, on screen or out loud.
+    screen.getByRole("button", { name: "Buy a gift" }).focus();
+    await user.keyboard("[Space][ArrowRight][ArrowRight]");
+    expect(announcement()).toHaveTextContent("Buy a gift moved to Schedule.");
+    expect(screen.getByText("In Schedule")).toBeInTheDocument();
+    await user.keyboard("[Space]");
+    expect(announcement()).toHaveTextContent("Buy a gift dropped in Schedule.");
+    // As in `dragWithKeyboard`: let dnd-kit hand focus back before typing into the prompt.
+    await new Promise((resolve) => requestAnimationFrame(resolve));
     const prompt = await screen.findByRole("dialog", { name: "When is it due?" });
     await waitForOpeningFocus(within(prompt).getByLabelText("Due date"));
     await user.type(within(prompt).getByLabelText("Due date"), "2027-04-01");
@@ -420,7 +440,7 @@ describe("Schedule sorted by due date", () => {
 
   it("can't reorder Tasks within Schedule: Up and Down leave it, and the Task keeps its place", async () => {
     const { user } = await renderApp();
-    // Created in date order, so the Task added last has the earliest manual order.
+    // Created in date order: by hand, the newest would be on top instead.
     await schedule(user, "Book the dentist", "2027-03-15");
     await schedule(user, "Plan the offsite", "2027-06-10");
     await within(quadrant("Schedule")).findByText("Plan the offsite");
@@ -1252,10 +1272,10 @@ describe("Arrow keys follow the on-screen layout", () => {
     await user.keyboard("[Space][ArrowRight]");
     expect(announced()).toHaveTextContent("Book flights moved to position 1 of 1 in Do.");
     await user.keyboard("[ArrowRight]");
-    expect(announced()).toHaveTextContent("Book flights moved to position 1 of 1 in Schedule.");
+    expect(announced()).toHaveTextContent("Book flights moved to Schedule.");
     // Nothing is to the right of Schedule.
     await user.keyboard("[ArrowRight]");
-    expect(announced()).toHaveTextContent("Book flights moved to position 1 of 1 in Schedule.");
+    expect(announced()).toHaveTextContent("Book flights moved to Schedule.");
     await user.keyboard("[ArrowLeft][ArrowDown]");
     expect(announced()).toHaveTextContent("Book flights moved to position 1 of 1 in Delegate.");
     await user.keyboard("[ArrowLeft]");
@@ -1336,7 +1356,7 @@ describe("Arrow keys follow the on-screen layout", () => {
     await user.keyboard("[ArrowDown]");
     expect(announced()).toHaveTextContent("Water the plants moved to position 1 of 1 in Do.");
     await user.keyboard("[ArrowRight]");
-    expect(announced()).toHaveTextContent("Water the plants moved to position 1 of 1 in Schedule.");
+    expect(announced()).toHaveTextContent("Water the plants moved to Schedule.");
     await user.keyboard("[ArrowUp]");
     expect(announced()).toHaveTextContent("Water the plants moved to position 1 of 1 in Inbox.");
     await cancelDrag(user, "Water the plants");
@@ -1355,7 +1375,7 @@ describe("Arrow keys follow the on-screen layout", () => {
     await user.keyboard("[ArrowRight][ArrowLeft]");
     expect(announced()).toHaveTextContent("Water the plants moved to position 1 of 2 in Do.");
     await user.keyboard("[ArrowDown][ArrowDown]");
-    expect(announced()).toHaveTextContent("Water the plants moved to position 1 of 1 in Schedule.");
+    expect(announced()).toHaveTextContent("Water the plants moved to Schedule.");
     await user.keyboard("[ArrowDown]");
     expect(announced()).toHaveTextContent("Water the plants moved to position 1 of 1 in Delegate.");
     await user.keyboard("[ArrowDown]");

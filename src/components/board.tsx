@@ -32,7 +32,8 @@ import {
   type EntryRequirement,
   isSortedByDate,
   type Location,
-  positionIn,
+  type MoveTarget,
+  positionByDueDate,
   promptForEntry,
   type Task,
   useTaskActions,
@@ -43,8 +44,11 @@ import { m } from "@/paraglide/messages.js";
 /** A place a Task can be dropped: a list and an index in it. */
 type Spot = { location: Location; index: number };
 
-/** A Spot as the announcements and the move status put it: "position 2 of 3 in Do". */
-type Place = { position: number; count: number; list: string };
+/**
+ * A Spot as the announcements and the move status put it: "position 2 of 3 in Do", or
+ * just "in Schedule" when there is no position to name yet (see `landing`).
+ */
+type Place = { list: string; at: { position: number; count: number } | null };
 
 function isLocation(id: UniqueIdentifier): id is Location {
   return (LOCATIONS as UniqueIdentifier[]).includes(id);
@@ -60,7 +64,9 @@ function locate(lists: Lists, id: UniqueIdentifier): Location | null {
  * Where the dragged Task lands if it is dropped over `overId` now, and the other
  * Tasks of that list in order. Over a Task of its own list, it takes that Task's
  * place, as the sortable list shows it; over a list, it goes to the end. A list
- * sorted by date keeps the Task where it is in it, or else puts it at its date.
+ * sorted by date keeps the Task where it is in it, or else puts it at its date. A
+ * Task arriving without a date has no place there until the entry prompt asks for
+ * one, so it waits at the end and `placed` is false.
  */
 function landing(lists: Lists, task: Task, overId: UniqueIdentifier) {
   const location = locate(lists, overId);
@@ -68,13 +74,14 @@ function landing(lists: Lists, task: Task, overId: UniqueIdentifier) {
   const list = lists[location];
   const others = list.filter((other) => other.id !== task.id);
   const at = (id: UniqueIdentifier) => list.findIndex((other) => other.id === id);
-  let index: number;
-  if (isSortedByDate(location)) {
-    index = others.length < list.length ? at(task.id) : positionIn(location, others, task);
-  } else {
-    index = isLocation(overId) ? others.length : at(overId);
+  if (!isSortedByDate(location)) {
+    const index = isLocation(overId) ? others.length : at(overId);
+    return { location, index, others, placed: true };
   }
-  return { location, index, others };
+  // Once there, the Task already sits at its date (see `handleDragOver`).
+  const there = others.length < list.length;
+  const index = there ? at(task.id) : positionByDueDate(location, others, task);
+  return { location, index, others, placed: task.location === location || task.dueDate !== null };
 }
 
 /**
@@ -84,6 +91,13 @@ function landing(lists: Lists, task: Task, overId: UniqueIdentifier) {
 function overFor(lists: Lists, spot: Spot): UniqueIdentifier {
   return lists[spot.location][spot.index]?.id ?? spot.location;
 }
+
+/** What each drag event announces, with the Task's position or, without one, its list. */
+const ANNOUNCED = {
+  pickedUp: { placed: m.drag_picked_up, unplaced: m.drag_picked_up_unplaced },
+  moved: { placed: m.drag_moved, unplaced: m.drag_moved_unplaced },
+  dropped: { placed: m.drag_dropped, unplaced: m.drag_dropped_unplaced },
+};
 
 /** Where a list sits on screen. */
 type Box = Pick<ClientRect, "top" | "left" | "bottom" | "right">;
@@ -215,7 +229,7 @@ export function Board() {
   const [pending, setPending] = useState<{
     task: Task;
     lists: Lists;
-    to: Parameters<typeof moveTask>[1];
+    to: MoveTarget;
     need: EntryRequirement;
   } | null>(null);
   /** While dragging with the keyboard: what the Task is over. Pointer drags leave it null. */
@@ -367,16 +381,18 @@ export function Board() {
     if (onlyIfMoved && position === announcedRef.current) return undefined;
     announcedRef.current = position;
     return {
-      position: spot.index + 1,
-      count: spot.others.length + 1,
       list: LOCATION_LABELS[spot.location](),
+      at: spot.placed ? { position: spot.index + 1, count: spot.others.length + 1 } : null,
     };
   }
 
-  /** The announcement for the dragged Task at `place`. */
-  function describe(message: typeof m.drag_moved, place: Place | undefined) {
+  /** The announcement for the dragged Task at `place`, with or without its position. */
+  function describe(event: keyof typeof ANNOUNCED, place: Place | undefined) {
     const task = dragRef.current?.task;
-    return task && place ? message({ title: task.title, ...place }) : undefined;
+    if (!task || !place) return undefined;
+    const { placed, unplaced } = ANNOUNCED[event];
+    const { list, at } = place;
+    return at ? placed({ title: task.title, list, ...at }) : unplaced({ title: task.title, list });
   }
 
   /**
@@ -389,12 +405,10 @@ export function Board() {
   }
 
   const announcements: Announcements = {
-    onDragStart: ({ active }) => describe(m.drag_picked_up, showOnScreen(placeFor(active.id))),
+    onDragStart: ({ active }) => describe("pickedUp", showOnScreen(placeFor(active.id))),
     onDragOver: ({ over }) =>
-      over
-        ? describe(m.drag_moved, showOnScreen(placeFor(over.id, { onlyIfMoved: true })))
-        : undefined,
-    onDragEnd: ({ over }) => (over ? describe(m.drag_dropped, placeFor(over.id)) : undefined),
+      over ? describe("moved", showOnScreen(placeFor(over.id, { onlyIfMoved: true }))) : undefined,
+    onDragEnd: ({ over }) => (over ? describe("dropped", placeFor(over.id)) : undefined),
     onDragCancel: () => {
       const task = dragRef.current?.task;
       return task
@@ -465,7 +479,11 @@ function MoveStatus({ place }: { place: Place }) {
       aria-hidden
       className="pointer-events-none fixed inset-x-4 bottom-[max(1rem,env(safe-area-inset-bottom))] z-50 mx-auto flex w-fit max-w-[calc(100vw-2rem)] flex-wrap items-center justify-center gap-x-4 gap-y-2 rounded-2xl bg-card/85 px-4 py-2.5 text-[13px] shadow-lg ring-1 ring-black/5 backdrop-blur-xl backdrop-saturate-150 dark:ring-white/10"
     >
-      <span className="font-medium text-[14px]">{m.drag_status(place)}</span>
+      <span className="font-medium text-[14px]">
+        {place.at
+          ? m.drag_status({ list: place.list, ...place.at })
+          : m.drag_status_unplaced(place)}
+      </span>
       {keys.map(([group, label]) => (
         <span key={label} className="inline-flex items-center gap-1.5 text-muted-foreground">
           {group.map((key) => (

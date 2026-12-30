@@ -12,7 +12,8 @@ export { usePreferenceActions, usePreferences } from "./preferences";
 export { DataProvider } from "./provider";
 export {
   isSortedByDate,
-  positionIn,
+  type MoveTarget,
+  positionByDueDate,
   type TaskDetails,
   useArchivedTasks,
   useCompletedCount,

@@ -74,6 +74,12 @@ type NewTask = {
   delegatedTo?: string | null;
 };
 
+/**
+ * Where `moveTask` puts a Task: a Location, between the Tasks rendered just above (`after`)
+ * and just below (`before`) the drop position; null means the top or the bottom.
+ */
+export type MoveTarget = { location: Location; after: string | null; before: string | null };
+
 /** The details of a Task the edit dialog changes. Omitted fields are kept. */
 export type TaskDetails = Partial<Pick<Task, "title" | "description" | "dueDate" | "delegatedTo">>;
 
@@ -106,23 +112,18 @@ export function useTaskActions() {
   }
 
   /**
-   * Moves a Task to a Location, between the Tasks rendered just above (`after`) and
-   * just below (`before`) the drop position; null means the top or the bottom.
+   * Moves a Task to a Location, between the Tasks it was dropped between (see `MoveTarget`).
    * Open and completed Tasks sort apart, so a drop on the other group's side lands at the
    * nearest edge of the Task's own group.
    * A list sorted by date ignores the neighbors and places the Task by its due date.
    * Only the moved Task's record is rewritten: its neighbors keep their order. `details`
    * are written with the move, for what the target Quadrant requires (see `missingForEntry`).
    */
-  function moveTask(
-    id: string,
-    to: { location: Location; after: string | null; before: string | null },
-    details: Partial<EntryDetails> = {},
-  ) {
+  function moveTask(id: string, to: MoveTarget, details: Partial<EntryDetails> = {}) {
     const current = tasks.get(id);
     if (!current) return;
     // A list sorted by date places the Task by its date, wherever it was dropped. Ahead of
-    // the others, so it comes first among Tasks due the same day, as `positionIn` expects.
+    // the others, so it comes first among Tasks due the same day, as `positionByDueDate` expects.
     const order = isSortedByDate(to.location)
       ? generateKeyBetween(null, firstOrder(tasks.toArray, to.location))
       : orderBetween(current, to);
@@ -134,10 +135,7 @@ export function useTaskActions() {
   }
 
   /** The order for a Task dropped between two Tasks of a list in manual order. */
-  function orderBetween(
-    current: Task,
-    to: { location: Location; after: string | null; before: string | null },
-  ) {
+  function orderBetween(current: Task, to: MoveTarget) {
     const [above, below] = neighborsInGroup(
       asRendered(tasks.toArray, to.location).filter((task) => task.id !== current.id),
       current.completed,
@@ -273,6 +271,7 @@ function compareDueDates(a: string | null, b: string | null): number {
   return compareStrings(a, b);
 }
 
+/** Plain code-unit order, as the live queries' `stringSort: "lexical"`. */
 function compareStrings(a: string, b: string): number {
   return a < b ? -1 : a > b ? 1 : 0;
 }
@@ -282,7 +281,7 @@ function compareStrings(a: string, b: string): number {
  * it moves there. Coming from another list, it goes first among Tasks due the same day, as
  * `moveTask` places it; back in its own list, it returns to where it was.
  */
-export function positionIn(location: Location, others: Task[], task: Task): number {
+export function positionByDueDate(location: Location, others: Task[], task: Task): number {
   // An empty order sorts before any fractional index.
   const arriving = task.location === location ? task : { ...task, order: "" };
   const index = others.findIndex((other) => compareRendered(location, arriving, other) < 0);
